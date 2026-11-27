@@ -1,0 +1,6 @@
+{
+  "packageDirectories": [{ "path": "force-app", "default": true }],
+  "name": "telegram-voice-bot",
+  "namespace": "",
+  "sourceApiVersion": "62.0"
+}
