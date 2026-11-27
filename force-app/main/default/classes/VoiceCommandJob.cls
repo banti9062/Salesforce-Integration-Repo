@@ -88,6 +88,14 @@ public without sharing class VoiceCommandJob implements Queueable, Database.Allo
     }
 
     private String handleConfirmation(String answer) {
+        return confirm(chatId, answer);
+    }
+
+    /**
+     * Runs or cancels the newest pending update/delete for this chat (YES / NO).
+     * Public so the Postman test endpoint (VoiceBotTestResource) can reuse it.
+     */
+    public static String confirm(String chatId, String answer) {
         Datetime cutoff = Datetime.now().addMinutes(-VoiceCommandExecutor.CONFIRM_WINDOW_MINUTES);
         List<Voice_Command_Log__c> pending = [
             SELECT Id, Command_JSON__c, Target_Record_Id__c
@@ -120,7 +128,7 @@ public without sharing class VoiceCommandJob implements Queueable, Database.Allo
         return p.Result__c;
     }
 
-    private static Boolean isConfirmation(String s) {
+    public static Boolean isConfirmation(String s) {
         String n = normalize(s);
         return YES_WORDS.contains(n) || NO_WORDS.contains(n);
     }

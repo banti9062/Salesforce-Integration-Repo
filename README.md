@@ -49,7 +49,7 @@ Setup → **Custom Metadata Types** → Voice Bot Config → **Manage Records** 
 | Webhook Secret | any random string, letters/numbers/`_`/`-` only, e.g. `vb_9f3kQ27xLm` |
 | Allowed Chat Ids | your chat id (comma-separate if more than one) |
 | Default Owner Id | your User Id (005...) so new records are owned by you |
-| Groq Chat Model | leave blank for `llama-3.3-70b-versatile`, or enter any current Groq chat model |
+| Groq Chat Model | leave blank for `openai/gpt-oss-120b`, or enter any current Groq chat model |
 
 ## Step 5: Create the public Site
 1. Setup → **Sites** → register a Site domain if asked.

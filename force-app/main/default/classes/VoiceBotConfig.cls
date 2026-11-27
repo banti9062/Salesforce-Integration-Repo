@@ -33,7 +33,7 @@ public without sharing class VoiceBotConfig {
 
     public static String chatModel() {
         String model = get().Groq_Chat_Model__c;
-        return String.isBlank(model) ? 'llama-3.3-70b-versatile' : model.trim();
+        return String.isBlank(model) ? 'openai/gpt-oss-120b' : model.trim();
     }
 
     public static Id defaultOwnerId() {
