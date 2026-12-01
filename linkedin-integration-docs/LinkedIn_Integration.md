@@ -1,6 +1,6 @@
 # Salesforce to LinkedIn Post Integration
 
-Nov 27, 2026 · Org: `orgfarm-6dbbb496b7-dev-ed` (Developer Edition, Org Id `00DjV000002XJCSUA4`, API 68.0)
+Nov 27, 2026 · Org: `<your-org>` (Developer Edition, Org Id `<your-org-id>`, API 68.0)
 
 Everything in this document comes from metadata retrieved from the org, SOQL queries and a test run on 2026-11-27. The retrieved source is in `linkedin-integration-docs/source`.
 
@@ -161,7 +161,7 @@ The chain is: **Named Credential** `LinkedIn` → **External Credential** `Linke
 | Include Org Id in identifier | Off |
 
 Redirect URL to register in the LinkedIn Developer app (standard Salesforce format):
-`https://orgfarm-6dbbb496b7-dev-ed.develop.my.salesforce.com/services/authcallback/LinkedInStd`
+`https://<your-my-domain>.develop.my.salesforce.com/services/authcallback/LinkedInStd`
 
 ### 5.2 Auth Provider `LinkedIn` (old, not used)
 
@@ -211,7 +211,7 @@ Because the header is generated, Apex never sees the token. It only uses `callou
 
 ## 6. Apex classes
 
-Full sources: `linkedin-integration-docs/source/classes`.
+Full sources: `force-app/main/default/classes` (LinkedInPublisher, LinkedInPostScheduler, LinkedInPublisherTest).
 
 ### 6.1 `LinkedInPostScheduler`
 
@@ -501,7 +501,7 @@ The Posted record was published by the one-time job `LinkedIn Post Once 2026-11-
 | **HTTP 401** / "Could not read your LinkedIn profile: HTTP 401" | The LinkedIn access token has expired (about every **60 days**) or was revoked | Setup → Named Credentials → External Credentials → `LinkedIn` → Principals → `LinkedInPrincipal` → **Authenticate** again. Then set failed posts back to Ready to Post. |
 | **HTTP 403** | A scope is missing. Posting needs `w_member_social`; userinfo needs `openid profile` | Check the products on the LinkedIn app, the scopes on `LinkedInStd` and the External Credential, then re-authenticate |
 | **"version not supported"** | LinkedIn has retired the monthly API version in `LINKEDIN_VERSION` (now `202609`). Versions last about a year. | Change `LINKEDIN_VERSION` in `LinkedInPublisher` to a current `YYYYMM`, run the tests and deploy |
-| **redirect_uri mismatch** (on Authenticate) | The Salesforce callback URL is not in the LinkedIn app | Add `https://orgfarm-6dbbb496b7-dev-ed.develop.my.salesforce.com/services/authcallback/LinkedInStd` to *Authorized redirect URLs* |
+| **redirect_uri mismatch** (on Authenticate) | The Salesforce callback URL is not in the LinkedIn app | Add `https://<your-my-domain>.develop.my.salesforce.com/services/authcallback/LinkedInStd` to *Authorized redirect URLs* |
 | **invalid_client – Client authentication failed** | Wrong Client ID or Secret, or the Open ID Connect provider type was used | Use the **LinkedIn** type provider `LinkedInStd` and re-enter the Client ID and Secret from the LinkedIn app |
 | "client_secret is missing" | "Send client credentials in header" was turned on; LinkedIn wants them in the body | Keep that setting off (it is off on `LinkedInStd`) |
 | Callout error about principal or permission | Running or scheduling user lacks principal access | Assign `LinkedIn_Post_Access` to that user |
@@ -575,4 +575,4 @@ sf apex run --file linkedin-integration-docs/scripts/check_linkedin_api.apex
 - [ ] Optional cleanup: delete the unused Open ID Connect Auth Provider `LinkedIn` and the unused principal `LinkedInPrinciple`
 - [ ] Optional: make the code use `Hashtags__c`, or remove the field, since the Apex ignores it today
 - [ ] Optional: add a test for the userinfo-failure branch to cover the last 8 lines
-- [ ] Never commit Client Secrets. The retrieved Auth Provider files in `source/authproviders` had their `consumerSecret` replaced with `[stored in Salesforce]`.
+- [ ] Never commit Client Secrets. The Auth Provider files in `force-app/main/default/authproviders` have `consumerSecret` set to `REPLACE_WITH_LINKEDIN_CLIENT_SECRET`; enter the real secret in Setup only.

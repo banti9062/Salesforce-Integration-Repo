@@ -1,7 +1,7 @@
 LINKEDIN API CONNECTION CHECK
 =============================
 Project : Salesforce to LinkedIn Post Integration
-Org     : orgfarm-6dbbb496b7-dev-ed (Developer Edition)
+Org     : <your-org> (Developer Edition)
 Date    : 27-Nov-2026
 Result  : Working (HTTP 200) - checked on 27-Nov-2026
 

@@ -1,3 +1,27 @@
+# Salesforce Integrations: Telegram Voice Bot + LinkedIn Publisher
+
+Two Salesforce integrations in one SFDX project (`force-app/main/default`):
+
+| Integration | What it does | Main components |
+|---|---|---|
+| **Telegram Voice Bot** | Voice/text messages in Telegram create, read, update or delete Salesforce records | `TelegramWebhookResource`, `TelegramClient`, `TelegramReplyJob`, `VoiceCommandJob`, `VoiceCommandExecutor`, `GroqClient`, `VoiceBotConfig`, `VoiceBotTestResource`, `VoiceCommandTrigger`, `Voice_Command__e`, `Voice_Command_Log__c`, `Voice_Bot_Config__mdt`, `VoiceBot` Site, `VoiceBotHome` page, `Voice_Bot_Admin` permission set, Remote Sites `Telegram_API` / `Groq_API` |
+| **LinkedIn Publisher** | Publishes `LinkedIn_Post__c` records to LinkedIn (immediately or on a schedule) | `LinkedInPublisher`, `LinkedInPostScheduler`, `LinkedInPublisherTest`, `LinkedIn_Post__c` (+ layout), Auth Providers `LinkedIn` / `LinkedInStd`, External Credential + Named Credential `LinkedIn`, `LinkedIn_Post_Access` permission set |
+
+`manifest/telegram-linkedin-package.xml` lists every component, for retrieve/deploy:
+```bash
+sf project retrieve start -x manifest/telegram-linkedin-package.xml -o <your-org>
+sf project deploy start   -x manifest/telegram-linkedin-package.xml -o <your-org>
+```
+
+> **Placeholders: replace before deploying.** No secrets are stored in this repo.
+> - `sites/VoiceBot.site-meta.xml`: `REPLACE_WITH_YOUR_ADMIN_USERNAME` → your org's admin username.
+> - `authproviders/LinkedIn*.authprovider-meta.xml`: `REPLACE_WITH_LINKEDIN_CLIENT_ID` / `REPLACE_WITH_LINKEDIN_CLIENT_SECRET` → your LinkedIn app's credentials (better: set the secret in Setup after deploying, and never commit it).
+> - Telegram token, Groq key and webhook secret go in the `Voice_Bot_Config__mdt` record `Default` in your org (Step 4), never in source.
+
+Full guides: [`docs/Telegram Voice Bot for Salesforce.md`](docs/Telegram%20Voice%20Bot%20for%20Salesforce.md) and [`linkedin-integration-docs/LinkedIn_Integration.md`](linkedin-integration-docs/LinkedIn_Integration.md).
+
+---
+
 # Telegram Voice Bot for Salesforce
 
 Send a voice note (or text) to your Telegram bot and it will **create, read, update or delete** Salesforce records.
@@ -107,3 +131,19 @@ Edit the `ALLOWED` map (and `DEFAULT_READ`) at the top of `VoiceCommandExecutor.
 - Write test classes (HttpCalloutMock for Telegram/Groq). Production deploys need 75% coverage.
 - Move the token and key from Custom Metadata into **Named Credentials / External Credentials**.
 - Keep the whitelist small, and keep the YES confirmation for update/delete.
+
+---
+
+# LinkedIn Publisher for Salesforce
+
+Create a **LinkedIn Post** record in Salesforce and publish it to your LinkedIn profile, either right away or on a schedule.
+
+## Quick setup
+1. Create an app at https://www.linkedin.com/developers → add the products **Sign In with LinkedIn using OpenID Connect** and **Share on LinkedIn**.
+2. Put the Client ID in `force-app/main/default/authproviders/LinkedInStd.authprovider-meta.xml` (or create the Auth Provider in Setup), deploy, then enter the **Client Secret** in Setup → Auth. Providers → `LinkedInStd`.
+3. Add the Salesforce callback URL `https://<your-my-domain>.my.salesforce.com/services/authcallback/LinkedInStd` to the LinkedIn app's *Authorized redirect URLs*.
+4. Setup → Named Credentials → External Credentials → `LinkedIn` → authenticate the principal.
+5. `sf org assign permset --name LinkedIn_Post_Access --target-org <your-org>`
+6. Create a `LinkedIn_Post__c` record and publish it with `LinkedInPublisher`, or schedule `LinkedInPostScheduler`.
+
+Step-by-step guide, troubleshooting and the API check script: [`linkedin-integration-docs/`](linkedin-integration-docs/).

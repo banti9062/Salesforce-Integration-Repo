@@ -4,4 +4,14 @@
     <availableInTouch>false</availableInTouch>
     <confirmationTokenRequired>false</confirmationTokenRequired>
     <label>VoiceBotHome</label>
+    <packageVersions>
+        <majorNumber>3</majorNumber>
+        <minorNumber>34</minorNumber>
+        <namespace>cdpactvstrgptnr</namespace>
+    </packageVersions>
+    <packageVersions>
+        <majorNumber>1</majorNumber>
+        <minorNumber>132</minorNumber>
+        <namespace>ssot</namespace>
+    </packageVersions>
 </ApexPage>

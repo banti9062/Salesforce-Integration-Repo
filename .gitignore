@@ -46,3 +46,8 @@ $RECYCLE.BIN/
 **/__pycache__/
 **/.venv/
 **/venv/
+
+# Doc exports that still contain org-specific ids (scrubbed .md/.docx versions are committed)
+docs/LinkedIn Post Integration for Salesforce.pdf
+docs/Telegram Voice Bot - Step-by-Step Build Guide.pdf
+docs/Voice Bot Postman Test Endpoint.pdf

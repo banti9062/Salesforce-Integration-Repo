@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <AuthProvider xmlns="http://soap.sforce.com/2006/04/metadata">
     <authorizeUrl>https://www.linkedin.com/oauth/v2/authorization</authorizeUrl>
-    <consumerKey>77hquo273hjlfz</consumerKey>
-    <consumerSecret>[stored in Salesforce]</consumerSecret>
+    <consumerKey>REPLACE_WITH_LINKEDIN_CLIENT_ID</consumerKey>
+    <consumerSecret>REPLACE_WITH_LINKEDIN_CLIENT_SECRET</consumerSecret>
     <defaultScopes>openid profile w_member_social</defaultScopes>
     <friendlyName>LinkedInStd</friendlyName>
     <includeOrgIdInIdentifier>false</includeOrgIdInIdentifier>
