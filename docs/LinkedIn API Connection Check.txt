@@ -1,0 +1,113 @@
+LINKEDIN API CONNECTION CHECK
+=============================
+Project : Salesforce to LinkedIn Post Integration
+Org     : orgfarm-6dbbb496b7-dev-ed (Developer Edition)
+Date    : 27-Nov-2026
+Result  : Working (HTTP 200) - checked on 27-Nov-2026
+
+
+1. THE CODE
+-----------
+
+HttpRequest req = new HttpRequest();
+req.setEndpoint('callout:LinkedIn/v2/userinfo');
+req.setMethod('GET');
+HttpResponse res = new Http().send(req);
+System.debug('STATUS: ' + res.getStatusCode());
+System.debug('BODY: ' + res.getBody());
+
+
+2. WHY WE WRITE THIS
+--------------------
+
+We use this small script to test, in a few seconds, that Salesforce can
+still talk to LinkedIn. It runs without creating a post, so it is safe
+to run any time.
+
+It answers one question: "Is our LinkedIn connection working right now?"
+
+One successful call proves that all of these parts work together:
+  - Named Credential   "LinkedIn"   (base URL https://api.linkedin.com)
+  - External Credential "LinkedIn"  (OAuth, principal LinkedInPrincipal)
+  - Auth Provider      "LinkedInStd" (Salesforce built-in LinkedIn type)
+  - The LinkedIn access token is still valid (not expired)
+  - Our user has the permission set "LinkedIn_Post_Access"
+
+This is the same first call that our LinkedInPublisher class makes before
+every post. If this check fails, posting will fail too. So we run it:
+  - after setting up or changing the credentials
+  - after re-authenticating (the token expires about every 60 days)
+  - when posts start showing "Failed" with an error message
+
+
+3. LINE BY LINE
+---------------
+
+HttpRequest req = new HttpRequest();
+    We create a new, empty HTTP request (the message we send to LinkedIn).
+
+req.setEndpoint('callout:LinkedIn/v2/userinfo');
+    "callout:LinkedIn" means: use the Named Credential called LinkedIn.
+    Salesforce turns it into https://api.linkedin.com/v2/userinfo
+    and adds the header "Authorization: Bearer <token>" for us.
+    So we never write the token or password in our code.
+    /v2/userinfo is LinkedIn's endpoint that returns "who is logged in".
+
+req.setMethod('GET');
+    GET means we only READ data. Nothing is created or changed on LinkedIn.
+
+HttpResponse res = new Http().send(req);
+    We send the request to LinkedIn and wait for the reply.
+
+System.debug('STATUS: ' + res.getStatusCode());
+    We print the HTTP status code in the debug log.
+    This number tells us if it worked (see table below).
+
+System.debug('BODY: ' + res.getBody());
+    We print LinkedIn's reply. On success it is JSON with our profile,
+    for example: {"sub":"...","name":"...", ...}
+    "sub" is our LinkedIn member id. LinkedInPublisher uses it to build
+    the post author: urn:li:person:{sub}
+
+
+4. HOW TO RUN IT
+----------------
+
+Option A - Developer Console
+  1. Open Developer Console > Debug > Open Execute Anonymous Window
+  2. Paste the code, tick "Open Log", click Execute
+  3. In the log, tick "Debug Only" and read STATUS and BODY
+
+Option B - VS Code / Salesforce CLI (from the project folder)
+  sf apex run --file linkedin-integration-docs/scripts/check_linkedin_api.apex
+
+
+5. WHAT THE RESULT MEANS
+------------------------
+
+STATUS 200  -> Working. LinkedIn knows who we are. Nothing to do.
+
+STATUS 401  -> Token expired or removed (happens about every 60 days).
+               Fix: Setup > Named Credentials > External Credentials >
+               LinkedIn > Principals > LinkedInPrincipal > Authenticate.
+
+STATUS 403  -> A permission (scope) is missing.
+               We need: openid profile w_member_social
+               Fix: check the LinkedIn app products and the scopes on the
+               Auth Provider and External Credential, then Authenticate again.
+
+Error about principal / "no access" ->
+               The user running the code does not have the permission set.
+               Fix: assign permission set "LinkedIn_Post_Access".
+
+
+6. GOOD TO KNOW
+---------------
+
+- This check does NOT test posting (POST /rest/posts). Testing that would
+  publish a real post on LinkedIn.
+- The BODY contains our profile details (name, member id). Debug logs can
+  be seen by admins, so we only use this for testing. Our saved script
+  (check_linkedin_api.apex) prints only the status and name, not the full body.
+- Full documentation: "LinkedIn Post Integration for Salesforce.pdf"
+  in this same docs folder.
