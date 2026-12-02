@@ -1,0 +1,28 @@
+{
+  "required" : [ "objectName", "searchText" ],
+  "unevaluatedProperties" : false,
+  "properties" : {
+    "maxResults" : {
+      "title" : "Max Results",
+      "description" : "Maximum number of records to return. Defaults to 5, capped at 20.",
+      "lightning:type" : "lightning__integerType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "objectName" : {
+      "title" : "Object Name",
+      "description" : "Which object to search: Lead, Contact, Account or Opportunity.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "searchText" : {
+      "title" : "Search Text",
+      "description" : "Text to search for, usually a person or company name.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    }
+  },
+  "lightning:type" : "lightning__objectType"
+}

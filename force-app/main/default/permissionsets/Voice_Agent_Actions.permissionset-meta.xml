@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Voice Agent Actions</label>
+    <description>Lets a user run the Voice CRM Agent Apex actions in Agentforce.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <classAccesses>
+        <apexClass>VoiceAgentCreateRecordAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>VoiceAgentFindRecordsAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>VoiceAgentUpdateRecordAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+</PermissionSet>
