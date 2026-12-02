@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Allowed_Callers__c</fullName>
+    <description>Comma-separated caller numbers in E.164 format, e.g. +919876543210,+14155550100. Other numbers are rejected.</description>
+    <label>Allowed Callers</label>
+    <length>255</length>
+    <type>Text</type>
+</CustomField>

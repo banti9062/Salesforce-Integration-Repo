@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Validate_Signature__c</fullName>
+    <description>Reject requests without a valid X-Twilio-Signature. Keep on except briefly while troubleshooting.</description>
+    <label>Validate Twilio Signature</label>
+    <defaultValue>true</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

@@ -1,0 +1,265 @@
+/**
+ * Twilio voice webhooks for the phone agent, served by the VoiceBot Site:
+ *   https://<site>/voicebot/services/apexrest/twilio/voice/incoming  (number's "A call comes in")
+ *   https://<site>/voicebot/services/apexrest/twilio/voice/speech    (Gather action, set by us)
+ *   https://<site>/voicebot/services/apexrest/twilio/voice/status    (number's "Call status changes")
+ *
+ * Call loop: Twilio transcribes the caller's speech -> we send the text to the
+ * Agentforce agent through the Agent API -> we answer with TwiML that speaks
+ * the agent's reply and listens again.
+ *
+ * Every request must carry a valid X-Twilio-Signature and come from a number
+ * in Voice_Phone_Settings__c.Allowed_Callers__c. Settings: VoicePhoneSettings.
+ * Independent of the Telegram bot.
+ */
+@RestResource(urlMapping='/twilio/voice/*')
+global without sharing class TwilioVoiceResource {
+
+    @TestVisible private static final String GREETING =
+        'Hi, this is your Voice CRM agent. You can create, find or update leads, contacts, accounts and opportunities. How can I help?';
+    @TestVisible private static final String NOT_AVAILABLE = 'Sorry, the voice agent is not available right now. Goodbye.';
+    @TestVisible private static final String GOODBYE = 'Okay, goodbye!';
+    private static final String NO_INPUT = 'Sorry, I did not catch that. Please say it again.';
+    private static final String ERROR_REPLY = 'Sorry, something went wrong on my side. Please try again.';
+    private static final Set<String> BYE_PHRASES = new Set<String>{
+        'bye', 'goodbye', 'good bye', 'bye bye', 'thats all', 'that is all', 'hang up', 'end the call', 'end call'
+    };
+
+    @HttpPost
+    global static void handle() {
+        RestRequest req = RestContext.request;
+        RestResponse res = RestContext.response;
+        String action = req.requestURI.substringAfterLast('/').toLowerCase();
+        Map<String, String> params = req.params == null ? new Map<String, String>() : req.params;
+
+        if (VoicePhoneSettings.validateSignature() && !hasValidSignature(req, action, params)) {
+            res.statusCode = 403;
+            return;
+        }
+
+        String twiml;
+        try {
+            if (action == 'incoming') {
+                twiml = onIncoming(params);
+            } else if (action == 'speech') {
+                twiml = onSpeech(params);
+            } else if (action == 'status') {
+                onStatus(params);
+                twiml = new Twiml().toXml();
+            } else {
+                res.statusCode = 404;
+                return;
+            }
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'TwilioVoiceResource: ' + e.getMessage() + '\n' + e.getStackTraceString());
+            twiml = new Twiml().say(NOT_AVAILABLE).hangup().toXml();
+        }
+        res.statusCode = 200;
+        res.addHeader('Content-Type', 'text/xml');
+        res.responseBody = Blob.valueOf(twiml);
+    }
+
+    // ------------------------------------------------------------------ handlers
+
+    private static String onIncoming(Map<String, String> p) {
+        if (!VoicePhoneSettings.isEnabled()) {
+            return new Twiml().say(NOT_AVAILABLE).hangup().toXml();
+        }
+        if (!VoicePhoneSettings.isAllowedCaller(p.get('From'))) {
+            return new Twiml().reject().toXml();
+        }
+        Voice_Call__c call = new Voice_Call__c(
+            Call_Sid__c = p.get('CallSid'),
+            From_Number__c = p.get('From'),
+            Status__c = 'In Progress',
+            Sequence__c = 0,
+            Transcript__c = 'Agent: ' + GREETING
+        );
+        upsert call Call_Sid__c;
+        return new Twiml().gatherSpeech(GREETING).toXml();
+    }
+
+    private static String onSpeech(Map<String, String> p) {
+        if (!VoicePhoneSettings.isEnabled() || !VoicePhoneSettings.isAllowedCaller(p.get('From'))) {
+            return new Twiml().say(NOT_AVAILABLE).hangup().toXml();
+        }
+        Voice_Call__c call = findCall(p.get('CallSid'), p.get('From'));
+        String speech = p.get('SpeechResult') == null ? '' : p.get('SpeechResult').trim();
+
+        if (String.isBlank(speech)) {
+            if (call.Status__c == 'No Input') {
+                call.Status__c = 'Completed';
+                upsert call Call_Sid__c;
+                return new Twiml().say('I still cannot hear you. Goodbye.').hangup().toXml();
+            }
+            call.Status__c = 'No Input';
+            upsert call Call_Sid__c;
+            return new Twiml().gatherSpeech(NO_INPUT).toXml();
+        }
+
+        appendTranscript(call, 'Caller: ' + speech);
+
+        if (isGoodbye(speech)) {
+            if (String.isNotBlank(call.Agent_Session_Id__c)) {
+                try {
+                    AgentforceAgentClient.endSession(call.Agent_Session_Id__c);
+                } catch (Exception e) {
+                    call.Last_Error__c = e.getMessage();
+                }
+            }
+            call.Status__c = 'Completed';
+            appendTranscript(call, 'Agent: ' + GOODBYE);
+            upsert call Call_Sid__c;
+            return new Twiml().say(GOODBYE).hangup().toXml();
+        }
+
+        // Callouts first (no DML may happen before them in this request).
+        String reply;
+        try {
+            if (String.isBlank(call.Agent_Session_Id__c)) {
+                Id agentId = AgentforceAgentClient.resolveAgentId(VoicePhoneSettings.agentApiName());
+                AgentforceAgentClient.Session s = AgentforceAgentClient.startSession(
+                    agentId, call.Call_Sid__c, VoicePhoneSettings.bypassAgentUser());
+                call.Agent_Session_Id__c = s.sessionId;
+            }
+            Integer seq = (call.Sequence__c == null ? 0 : call.Sequence__c.intValue()) + 1;
+            reply = AgentforceAgentClient.sendMessage(call.Agent_Session_Id__c, seq, speech);
+            call.Sequence__c = seq;
+            call.Status__c = 'In Progress';
+            if (String.isBlank(reply)) {
+                reply = 'Done. Anything else?';
+            }
+        } catch (Exception e) {
+            call.Last_Error__c = (e.getMessage() + '\n' + e.getStackTraceString()).left(32000);
+            reply = ERROR_REPLY;
+        }
+
+        String spoken = forSpeech(reply);
+        appendTranscript(call, 'Agent: ' + spoken);
+        upsert call Call_Sid__c;
+        return new Twiml().gatherSpeech(spoken).toXml();
+    }
+
+    private static void onStatus(Map<String, String> p) {
+        List<Voice_Call__c> calls = [
+            SELECT Id, Call_Sid__c, Agent_Session_Id__c, Status__c
+            FROM Voice_Call__c WHERE Call_Sid__c = :p.get('CallSid') LIMIT 1
+        ];
+        if (calls.isEmpty()) {
+            return;
+        }
+        Voice_Call__c call = calls[0];
+        String twilioStatus = p.get('CallStatus');
+        Set<String> finished = new Set<String>{ 'completed', 'busy', 'failed', 'no-answer', 'canceled' };
+        if (twilioStatus != null && finished.contains(twilioStatus.toLowerCase())) {
+            if (String.isNotBlank(call.Agent_Session_Id__c) && call.Status__c != 'Completed') {
+                try {
+                    AgentforceAgentClient.endSession(call.Agent_Session_Id__c);
+                } catch (Exception e) {
+                    call.Last_Error__c = e.getMessage();
+                }
+            }
+            call.Status__c = 'Completed';
+            update call;
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static Boolean hasValidSignature(RestRequest req, String action, Map<String, String> params) {
+        String base = VoicePhoneSettings.webhookBaseUrl();
+        String token = VoicePhoneSettings.twilioAuthToken();
+        String signature = req.headers.get('X-Twilio-Signature');
+        if (signature == null) {
+            signature = req.headers.get('x-twilio-signature');
+        }
+        return base != null && TwilioRequestValidator.isValid(base + '/' + action, params, signature, token);
+    }
+
+    private static Voice_Call__c findCall(String callSid, String fromNumber) {
+        List<Voice_Call__c> calls = [
+            SELECT Id, Call_Sid__c, From_Number__c, Agent_Session_Id__c, Sequence__c, Status__c, Transcript__c, Last_Error__c
+            FROM Voice_Call__c WHERE Call_Sid__c = :callSid LIMIT 1
+        ];
+        if (!calls.isEmpty()) {
+            return calls[0];
+        }
+        return new Voice_Call__c(Call_Sid__c = callSid, From_Number__c = fromNumber, Sequence__c = 0, Status__c = 'In Progress');
+    }
+
+    private static void appendTranscript(Voice_Call__c call, String line) {
+        String t = (call.Transcript__c == null ? '' : call.Transcript__c + '\n') + line;
+        call.Transcript__c = t.right(131000);
+    }
+
+    @TestVisible
+    private static Boolean isGoodbye(String speech) {
+        String s = speech.toLowerCase().replaceAll('[^a-z ]', '').normalizeSpace();
+        if (BYE_PHRASES.contains(s)) {
+            return true;
+        }
+        for (String phrase : BYE_PHRASES) {
+            if (s.endsWith(' ' + phrase)) {
+                return true; // "ok thanks bye"
+            }
+        }
+        return false;
+    }
+
+    /** Removes things that sound bad on a phone: links, record Ids, markdown. */
+    @TestVisible
+    private static String forSpeech(String text) {
+        String s = text == null ? '' : text;
+        s = s.replaceAll('https?://\\S+', '');
+        s = s.replaceAll('\\(\\s*[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?\\s*\\)', '');
+        s = s.replaceAll('[*_#`>]', '');
+        s = s.normalizeSpace().replaceAll('\\s+([.,!?;:])', '$1');
+        return s.length() > 1200 ? s.left(1200) + '...' : s;
+    }
+
+    // ------------------------------------------------------------------ TwiML
+
+    @TestVisible
+    public class Twiml {
+        private List<String> verbs = new List<String>();
+
+        public Twiml say(String text) {
+            verbs.add(sayTag(text));
+            return this;
+        }
+
+        /** Speaks text, then listens; Twilio posts the result to /speech. */
+        public Twiml gatherSpeech(String text) {
+            String action = VoicePhoneSettings.webhookBaseUrl() == null ? 'speech' : VoicePhoneSettings.webhookBaseUrl() + '/speech';
+            verbs.add('<Gather input="speech" method="POST" action="' + esc(action) + '"'
+                + ' language="' + esc(VoicePhoneSettings.language()) + '"'
+                + ' speechTimeout="auto" speechModel="phone_call" enhanced="true" actionOnEmptyResult="true">'
+                + sayTag(text) + '</Gather>');
+            return this;
+        }
+
+        public Twiml hangup() {
+            verbs.add('<Hangup/>');
+            return this;
+        }
+
+        public Twiml reject() {
+            verbs.add('<Reject reason="rejected"/>');
+            return this;
+        }
+
+        public String toXml() {
+            return '<?xml version="1.0" encoding="UTF-8"?><Response>' + String.join(verbs, '') + '</Response>';
+        }
+
+        private String sayTag(String text) {
+            String voice = VoicePhoneSettings.language().startsWithIgnoreCase('en-IN') ? 'Polly.Aditi' : 'Polly.Joanna';
+            return '<Say voice="' + voice + '" language="' + esc(VoicePhoneSettings.language()) + '">' + esc(text) + '</Say>';
+        }
+
+        private String esc(String s) {
+            return s == null ? '' : s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                .replace('"', '&quot;').replace('\'', '&apos;');
+        }
+    }
+}
