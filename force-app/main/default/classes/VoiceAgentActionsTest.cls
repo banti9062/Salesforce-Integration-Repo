@@ -169,6 +169,81 @@ private class VoiceAgentActionsTest {
         Assert.isTrue(res.message.contains('is not a Contact'), res.message);
     }
 
+    // ---------- Picklists and exact-name matching (from real phone calls) ----------
+
+    @IsTest
+    static void createRejectsInvalidPicklistValue() {
+        // A call misheard "create" as "skating", and "Skating" was saved as Industry.
+        VoiceAgentCreateRecordAction.Request req = new VoiceAgentCreateRecordAction.Request();
+        req.objectName = 'Account';
+        req.fieldValuesJson = '{"Name":"Voice Picklist Co","Industry":"Skating"}';
+
+        VoiceAgentCreateRecordAction.Response res =
+            VoiceAgentCreateRecordAction.createRecords(new List<VoiceAgentCreateRecordAction.Request>{ req })[0];
+
+        Assert.isFalse(res.success, res.message);
+        Assert.isTrue(res.message.contains('not a valid Industry') && res.message.contains('Technology'), res.message);
+        Assert.areEqual(0, [SELECT COUNT() FROM Account WHERE Name = 'Voice Picklist Co']);
+    }
+
+    @IsTest
+    static void picklistValueCaseIsNormalized() {
+        VoiceAgentCreateRecordAction.Request req = new VoiceAgentCreateRecordAction.Request();
+        req.objectName = 'Account';
+        req.fieldValuesJson = '{"Name":"Voice Case Co","Industry":"technology"}';
+
+        VoiceAgentCreateRecordAction.Response res =
+            VoiceAgentCreateRecordAction.createRecords(new List<VoiceAgentCreateRecordAction.Request>{ req })[0];
+
+        Assert.isTrue(res.success, res.message);
+        Assert.areEqual('Technology', [SELECT Industry FROM Account WHERE Name = 'Voice Case Co'].Industry);
+    }
+
+    @IsTest
+    static void updatePrefersExactNameOverPartialMatches() {
+        // A call said "update Bunty" while "Bunty" and "Claude Bunty" both existed.
+        List<Account> accs = new List<Account>{
+            new Account(Name = 'Voice Bunty'),
+            new Account(Name = 'Claude Voice Bunty')
+        };
+        insert accs;
+        Test.setFixedSearchResults(new List<Id>{ accs[0].Id, accs[1].Id });
+
+        VoiceAgentUpdateRecordAction.Request req = new VoiceAgentUpdateRecordAction.Request();
+        req.objectName = 'Account';
+        req.searchText = 'voice bunty';
+        req.fieldValuesJson = '{"Phone":"2373237373"}';
+
+        Test.startTest();
+        VoiceAgentUpdateRecordAction.Response res =
+            VoiceAgentUpdateRecordAction.updateRecords(new List<VoiceAgentUpdateRecordAction.Request>{ req })[0];
+        Test.stopTest();
+
+        Assert.isTrue(res.success, res.message);
+        Assert.areEqual(accs[0].Id, res.recordId);
+        Assert.areEqual('2373237373', [SELECT Phone FROM Account WHERE Id = :accs[0].Id].Phone);
+        Assert.isNull([SELECT Phone FROM Account WHERE Id = :accs[1].Id].Phone);
+    }
+
+    @IsTest
+    static void findPointsOutExactNameMatch() {
+        List<Account> accs = new List<Account>{
+            new Account(Name = 'Voice Bunty'),
+            new Account(Name = 'Claude Voice Bunty')
+        };
+        insert accs;
+        Test.setFixedSearchResults(new List<Id>{ accs[0].Id, accs[1].Id });
+
+        VoiceAgentFindRecordsAction.Request req = new VoiceAgentFindRecordsAction.Request();
+        req.objectName = 'Account';
+        req.searchText = 'Voice Bunty';
+        VoiceAgentFindRecordsAction.Response res =
+            VoiceAgentFindRecordsAction.findRecords(new List<VoiceAgentFindRecordsAction.Request>{ req })[0];
+
+        Assert.areEqual(2, res.matchCount, res.message);
+        Assert.isTrue(res.message.contains('Exact name match: Voice Bunty (' + accs[0].Id + ')'), res.message);
+    }
+
     // ---------- Access checks (the executor itself writes in system mode) ----------
 
     private static User minimumAccessUser() {

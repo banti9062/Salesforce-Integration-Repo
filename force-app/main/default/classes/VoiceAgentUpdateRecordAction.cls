@@ -75,6 +75,11 @@ public with sharing class VoiceAgentUpdateRecordAction {
             } else if (String.isNotBlank(req.searchText)) {
                 // Ask for one more than we need, so we can tell "one" from "several".
                 List<SObject> matches = VoiceAgentFindRecordsAction.search(objectName, req.searchText.trim(), 6);
+                // "Bunty" matches both "Bunty" and "Claude Bunty": prefer the one exact name.
+                List<SObject> exact = VoiceAgentFindRecordsAction.exactNameMatches(matches, req.searchText.trim());
+                if (matches.size() > 1 && exact.size() == 1) {
+                    matches = exact;
+                }
                 if (matches.size() != 1) {
                     res.needsClarification = true;
                     res.message = clarification(objectName, req.searchText.trim(), matches);

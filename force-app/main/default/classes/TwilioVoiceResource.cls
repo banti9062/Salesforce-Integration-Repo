@@ -21,6 +21,9 @@ global without sharing class TwilioVoiceResource {
     @TestVisible private static final String GOODBYE = 'Okay, goodbye!';
     private static final String NO_INPUT = 'Sorry, I did not catch that. Please say it again.';
     private static final String ERROR_REPLY = 'Sorry, something went wrong on my side. Please try again.';
+    private static final String SPEECH_HINTS =
+        'create, find, update, search, lead, leads, contact, contacts, account, accounts, opportunity, opportunities, '
+        + 'phone number, email, company, industry, status, stage, amount, close date, yes, no, Agentforce';
     private static final Set<String> BYE_PHRASES = new Set<String>{
         'bye', 'goodbye', 'good bye', 'bye bye', 'thats all', 'that is all', 'hang up', 'end the call', 'end call'
     };
@@ -95,6 +98,14 @@ global without sharing class TwilioVoiceResource {
             call.Status__c = 'No Input';
             upsert call Call_Sid__c;
             return new Twiml().gatherSpeech(NO_INPUT).toXml();
+        }
+
+        // Phones that record calls play "this call will be recorded"; Twilio
+        // transcribes it as if the caller said it. Ignore it and keep listening.
+        if (isRecordingNotice(speech)) {
+            appendTranscript(call, '(ignored recording notice: ' + speech + ')');
+            upsert call Call_Sid__c;
+            return new Twiml().gatherSpeech(null).toXml();
         }
 
         appendTranscript(call, 'Caller: ' + speech);
@@ -240,11 +251,22 @@ global without sharing class TwilioVoiceResource {
         return false;
     }
 
-    /** Removes things that sound bad on a phone: links, record Ids, markdown. */
+    @TestVisible
+    private static Boolean isRecordingNotice(String speech) {
+        String s = speech.toLowerCase().replaceAll('[^a-z ]', '').normalizeSpace();
+        return s.contains('call will be recorded') || s.contains('call is being recorded')
+            || s.contains('call may be recorded') || s.contains('call is recorded')
+            || s == 'please call will be recorded' || s.startsWith('this call recording');
+    }
+
+    /** Removes things that sound bad on a phone: links, record Ids, markdown, emoji. */
     @TestVisible
     private static String forSpeech(String text) {
         String s = text == null ? '' : text;
         s = s.replaceAll('https?://\\S+', '');
+        s = s.replaceAll('(?i)\\bURL\\s?Redacted\\b', ''); // Agent API masks links as "URLRedacted"
+        // Keep Latin and Devanagari letters, digits and punctuation; drop emoji and symbols.
+        s = s.replaceAll('[^\\x20-\\x7E\\u00C0-\\u024F\\u0900-\\u097F\\n]', '');
         s = s.replaceAll('\\(\\s*[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?\\s*\\)', '');
         s = s.replaceAll('[*_#`>]', '');
         s = s.normalizeSpace().replaceAll('\\s+([.,!?;:])', '$1');
@@ -268,10 +290,14 @@ global without sharing class TwilioVoiceResource {
             if (VoicePhoneSettings.webhookKey() != null) {
                 action += '?key=' + EncodingUtil.urlEncode(VoicePhoneSettings.webhookKey(), 'UTF-8');
             }
+            // speechTimeout=2: wait 2 s of silence before sending, so a phone
+            // number spoken in chunks ("98765 ... 43210") stays one sentence.
+            // hints: words the recogniser should prefer ("create", not "skating").
             verbs.add('<Gather input="speech" method="POST" action="' + esc(action) + '"'
                 + ' language="' + esc(VoicePhoneSettings.language()) + '"'
-                + ' speechTimeout="auto" speechModel="phone_call" enhanced="true" actionOnEmptyResult="true">'
-                + sayTag(text) + '</Gather>');
+                + ' speechTimeout="2" speechModel="phone_call" enhanced="true" actionOnEmptyResult="true"'
+                + ' hints="' + esc(SPEECH_HINTS) + '">'
+                + (String.isBlank(text) ? '' : sayTag(text)) + '</Gather>');
             return this;
         }
 

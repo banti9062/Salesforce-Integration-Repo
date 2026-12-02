@@ -88,6 +88,19 @@ public with sharing class VoiceAgentFindRecordsAction {
         return result.records;
     }
 
+    /** Records whose Name equals the search text, ignoring case and extra spaces. */
+    public static List<SObject> exactNameMatches(List<SObject> records, String searchText) {
+        List<SObject> exact = new List<SObject>();
+        String wanted = searchText == null ? '' : searchText.normalizeSpace();
+        for (SObject rec : records) {
+            Object name = rec.getPopulatedFieldsAsMap().get('Name');
+            if (name != null && String.valueOf(name).normalizeSpace().equalsIgnoreCase(wanted)) {
+                exact.add(rec);
+            }
+        }
+        return exact;
+    }
+
     private static Integer clampLimit(Integer requested) {
         if (requested == null || requested < 1) {
             return DEFAULT_LIMIT;
@@ -103,7 +116,12 @@ public with sharing class VoiceAgentFindRecordsAction {
         for (SObject rec : records) {
             labels.add(VoiceAgentActionSupport.label(rec));
         }
-        return 'Found ' + records.size() + ' ' + objectName + (records.size() == 1 ? '' : ' records')
+        String msg = 'Found ' + records.size() + ' ' + objectName + (records.size() == 1 ? '' : ' records')
             + ': ' + String.join(labels, '; ') + '.';
+        List<SObject> exact = exactNameMatches(records, searchText);
+        if (records.size() > 1 && exact.size() == 1) {
+            msg += ' Exact name match: ' + VoiceAgentActionSupport.label(exact[0]) + '.';
+        }
+        return msg;
     }
 }

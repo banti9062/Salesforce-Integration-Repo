@@ -45,6 +45,7 @@ public with sharing class VoiceAgentExecutorAdapter {
                 throw new VoiceBotConfig.VoiceBotException('Object "' + objectName + '" is not allowed for voice commands.');
             }
             if (action == 'create' || action == 'update') {
+                command.put('fields', normalizePicklists(objectName, (Map<String, Object>) command.get('fields')));
                 checkAccess(action, objectName, (Map<String, Object>) command.get('fields'), String.valueOf(command.get('recordId')));
             }
             if (action == 'create') {
@@ -76,6 +77,48 @@ public with sharing class VoiceAgentExecutorAdapter {
             res.message = e.getDmlMessage(0);
         }
         return res;
+    }
+
+    /**
+     * Picklist fields (Industry, Status, StageName, LeadSource...) accept any
+     * text on unrestricted picklists, so a misheard word ("Skating") would be
+     * saved as a new value. Match values case-insensitively against the active
+     * values and reject anything else with the list of valid options.
+     */
+    @TestVisible
+    private static Map<String, Object> normalizePicklists(String objectName, Map<String, Object> fields) {
+        if (fields == null) {
+            return fields;
+        }
+        Map<String, Schema.SObjectField> fieldMap = Schema.getGlobalDescribe().get(objectName).getDescribe().fields.getMap();
+        Map<String, Object> result = new Map<String, Object>();
+        for (String key : fields.keySet()) {
+            Object value = fields.get(key);
+            Schema.SObjectField field = fieldMap.get(key.toLowerCase());
+            if (field == null || value == null || String.isBlank(String.valueOf(value))
+                    || field.getDescribe().getType() != Schema.DisplayType.PICKLIST) {
+                result.put(key, value);
+                continue;
+            }
+            String given = String.valueOf(value).trim();
+            String matched;
+            List<String> valid = new List<String>();
+            for (Schema.PicklistEntry pe : field.getDescribe().getPicklistValues()) {
+                if (!pe.isActive()) {
+                    continue;
+                }
+                valid.add(pe.getLabel());
+                if (pe.getValue().equalsIgnoreCase(given) || pe.getLabel().equalsIgnoreCase(given)) {
+                    matched = pe.getValue();
+                }
+            }
+            if (matched == null) {
+                throw new VoiceBotConfig.VoiceBotException('"' + given + '" is not a valid ' + field.getDescribe().getLabel()
+                    + '. Valid values: ' + String.join(valid, ', ') + '.');
+            }
+            result.put(key, matched);
+        }
+        return result;
     }
 
     /**

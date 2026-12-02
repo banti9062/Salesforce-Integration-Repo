@@ -320,5 +320,22 @@ private class TwilioVoiceResourceTest {
         Assert.isTrue(TwilioVoiceResource.isGoodbye('That\'s all'));
         Assert.isFalse(TwilioVoiceResource.isGoodbye('Find account Byers'));
         Assert.areEqual('Updated Acme.', TwilioVoiceResource.forSpeech('Updated **Acme** (001jV00000MHZ7xQAH). https://a.b/c'));
+        // Seen on a real call: "✅ Account created: agent force URLRedacted"
+        Assert.areEqual('Account created: agent force', TwilioVoiceResource.forSpeech('✅ Account created: agent force URLRedacted'));
+        Assert.isTrue(TwilioVoiceResource.isRecordingNotice('Please call will be recorded.'));
+        Assert.isTrue(TwilioVoiceResource.isRecordingNotice('This call is being recorded'));
+        Assert.isFalse(TwilioVoiceResource.isRecordingNotice('Create a lead called Ravi'));
+    }
+
+    @IsTest
+    static void recordingNoticeIsIgnoredWithoutCallingAgent() {
+        AgentApiMock mock = new AgentApiMock();
+        Test.setMock(HttpCalloutMock.class, mock);
+
+        String xml = post('speech', speech('Please call will be recorded.'), true);
+
+        Assert.areEqual(0, mock.calls.size(), 'agent must not be called: ' + mock.calls);
+        Assert.isTrue(xml.contains('<Gather') && !xml.contains('<Say'), 'keep listening silently: ' + xml);
+        Assert.isTrue(xml.contains('speechTimeout="2"') && xml.contains('hints="create, find'), xml);
     }
 }
