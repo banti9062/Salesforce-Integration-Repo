@@ -169,6 +169,73 @@ private class VoiceAgentActionsTest {
         Assert.isTrue(res.message.contains('is not a Contact'), res.message);
     }
 
+    // ---------- Access checks (the executor itself writes in system mode) ----------
+
+    private static User minimumAccessUser() {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Minimum Access - Salesforce' LIMIT 1];
+        String uniq = String.valueOf(Crypto.getRandomInteger()).replace('-', '');
+        User u = new User(
+            ProfileId = p.Id, LastName = 'NoAccess', Alias = 'noacc',
+            Email = 'noaccess' + uniq + '@example.com', Username = 'noaccess' + uniq + '@example.com.voicetest',
+            TimeZoneSidKey = 'Asia/Kolkata', LocaleSidKey = 'en_IN',
+            EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US');
+        insert u;
+        return u;
+    }
+
+    @IsTest
+    static void createDeniedWithoutObjectPermission() {
+        User u = minimumAccessUser();
+        VoiceAgentCreateRecordAction.Request req = new VoiceAgentCreateRecordAction.Request();
+        req.objectName = 'Lead';
+        req.fieldValuesJson = '{"LastName":"Blocked","Company":"No Access Co"}';
+
+        VoiceAgentCreateRecordAction.Response res;
+        System.runAs(u) {
+            res = VoiceAgentCreateRecordAction.createRecords(new List<VoiceAgentCreateRecordAction.Request>{ req })[0];
+        }
+
+        Assert.isFalse(res.success, res.message);
+        Assert.isTrue(res.message.contains('permission'), res.message);
+        Assert.areEqual(0, [SELECT COUNT() FROM Lead WHERE Company = 'No Access Co']);
+    }
+
+    @IsTest
+    static void updateDeniedWithoutObjectPermission() {
+        Account acc = new Account(Name = 'Voice Protected Account');
+        insert acc;
+        User u = minimumAccessUser();
+
+        VoiceAgentUpdateRecordAction.Request req = new VoiceAgentUpdateRecordAction.Request();
+        req.objectName = 'Account';
+        req.recordId = acc.Id;
+        req.fieldValuesJson = '{"Industry":"Banking"}';
+
+        VoiceAgentUpdateRecordAction.Response res;
+        System.runAs(u) {
+            res = VoiceAgentUpdateRecordAction.updateRecords(new List<VoiceAgentUpdateRecordAction.Request>{ req })[0];
+        }
+
+        Assert.isFalse(res.success, res.message);
+        Assert.isTrue(res.message.contains('permission'), res.message);
+        Assert.isNull([SELECT Industry FROM Account WHERE Id = :acc.Id].Industry);
+    }
+
+    @IsTest
+    static void updateDeniedWithoutRecordAccess() {
+        // Record-level check, called directly: a record Id the user cannot see
+        // has no UserRecordAccess row with edit access.
+        Account acc = new Account(Name = 'Voice Record Access');
+        insert acc;
+        delete acc; // gone for everyone, so no edit access
+        try {
+            VoiceAgentExecutorAdapter.checkAccess('update', 'Account', new Map<String, Object>{ 'Industry' => 'Banking' }, acc.Id);
+            Assert.fail('Expected access to be denied');
+        } catch (VoiceBotConfig.VoiceBotException e) {
+            Assert.isTrue(e.getMessage().contains('do not have access'), e.getMessage());
+        }
+    }
+
     @IsTest
     static void updateNeedsIdOrSearchText() {
         VoiceAgentUpdateRecordAction.Request req = new VoiceAgentUpdateRecordAction.Request();

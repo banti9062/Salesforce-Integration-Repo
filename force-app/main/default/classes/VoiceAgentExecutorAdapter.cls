@@ -44,6 +44,9 @@ public with sharing class VoiceAgentExecutorAdapter {
             if (!VoiceCommandExecutor.ALLOWED.containsKey(objectName)) {
                 throw new VoiceBotConfig.VoiceBotException('Object "' + objectName + '" is not allowed for voice commands.');
             }
+            if (action == 'create' || action == 'update') {
+                checkAccess(action, objectName, (Map<String, Object>) command.get('fields'), String.valueOf(command.get('recordId')));
+            }
             if (action == 'create') {
                 VoiceCommandExecutor.Result r = VoiceCommandExecutor.run(JSON.serialize(command));
                 res.success = r.status == 'Done' && String.isNotBlank(r.recordId);
@@ -73,6 +76,58 @@ public with sharing class VoiceAgentExecutorAdapter {
             res.message = e.getDmlMessage(0);
         }
         return res;
+    }
+
+    /**
+     * VoiceCommandExecutor writes in system mode (it is shared with the
+     * Telegram bot, which runs as the Site guest user). For Agentforce the
+     * running user is a real person, so check their own permissions first:
+     * object create/edit, field create/edit, and record-level edit access.
+     */
+    @TestVisible
+    private static void checkAccess(String action, String objectName, Map<String, Object> fields, String recordId) {
+        Schema.DescribeSObjectResult objDescribe = Schema.getGlobalDescribe().get(objectName).getDescribe();
+        Boolean isCreate = action == 'create';
+
+        if (isCreate ? !objDescribe.isCreateable() : !objDescribe.isUpdateable()) {
+            throw new VoiceBotConfig.VoiceBotException(
+                'You do not have permission to ' + (isCreate ? 'create' : 'edit') + ' ' + objectName + ' records.');
+        }
+
+        Map<String, Schema.SObjectField> fieldMap = objDescribe.fields.getMap();
+        List<String> denied = new List<String>();
+        for (String key : (fields == null ? new Set<String>() : fields.keySet())) {
+            List<String> toCheck = new List<String>{ key };
+            // The executor splits "Name" on Lead/Contact into FirstName + LastName.
+            if (key.equalsIgnoreCase('Name') && (objectName == 'Lead' || objectName == 'Contact')) {
+                toCheck = new List<String>{ 'FirstName', 'LastName' };
+            }
+            for (String f : toCheck) {
+                Schema.SObjectField field = fieldMap.get(f.toLowerCase());
+                if (field == null) {
+                    continue; // unknown fields are rejected by the executor's whitelist
+                }
+                Schema.DescribeFieldResult fd = field.getDescribe();
+                if (isCreate ? !fd.isCreateable() : !fd.isUpdateable()) {
+                    denied.add(fd.getName());
+                }
+            }
+        }
+        if (!denied.isEmpty()) {
+            throw new VoiceBotConfig.VoiceBotException(
+                'You do not have permission to set these ' + objectName + ' fields: ' + String.join(denied, ', ') + '.');
+        }
+
+        if (!isCreate) {
+            List<UserRecordAccess> access = [
+                SELECT RecordId, HasEditAccess
+                FROM UserRecordAccess
+                WHERE UserId = :UserInfo.getUserId() AND RecordId = :recordId
+            ];
+            if (access.isEmpty() || !access[0].HasEditAccess) {
+                throw new VoiceBotConfig.VoiceBotException('You do not have access to edit this ' + objectName + '.');
+            }
+        }
     }
 
     /** Name search in the running user's context. Returns Id and Name. */
