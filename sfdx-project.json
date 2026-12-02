@@ -2,5 +2,6 @@
   "packageDirectories": [{ "path": "force-app", "default": true }],
   "name": "telegram-voice-bot",
   "namespace": "",
-  "sourceApiVersion": "62.0"
+  "sfdcLoginUrl": "https://login.salesforce.com",
+  "sourceApiVersion": "68.0"
 }
