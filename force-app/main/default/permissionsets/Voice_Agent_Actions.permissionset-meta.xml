@@ -3,6 +3,10 @@
     <label>Voice Agent Actions</label>
     <description>Lets a user run the Voice CRM Agent Apex actions in Agentforce.</description>
     <hasActivationRequired>false</hasActivationRequired>
+    <agentAccesses>
+        <agentName>Voice_CRM_Agent</agentName>
+        <enabled>true</enabled>
+    </agentAccesses>
     <classAccesses>
         <apexClass>VoiceAgentCreateRecordAction</apexClass>
         <enabled>true</enabled>
