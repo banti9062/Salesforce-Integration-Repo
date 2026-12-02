@@ -18,8 +18,9 @@ public without sharing class AgentforceAgentClient {
 
     private static final String BASE = 'callout:Agentforce_Agent_API/einstein/ai-agent/v1';
     // Twilio waits at most 15 s for our TwiML, so keep each call short.
-    private static final Integer START_TIMEOUT_MS = 5000;
-    private static final Integer MESSAGE_TIMEOUT_MS = 10000;
+    // Measured: session start ~1 s, message ~3.5-4 s (first call after idle can be slower).
+    private static final Integer START_TIMEOUT_MS = 3000;
+    private static final Integer MESSAGE_TIMEOUT_MS = 11000;
 
     /** Accepts an agent API name or an 0Xx BotDefinition Id. */
     public static Id resolveAgentId(String agentApiNameOrId) {
@@ -88,18 +89,37 @@ public without sharing class AgentforceAgentClient {
         return (Map<String, Object>) JSON.deserializeUntyped(res.getBody());
     }
 
+    /**
+     * Agent text plus each action's own "message" output. The agent's text is
+     * often only "Here is the Account I found."; the details live in
+     * messages[].result[].value.message, which a phone caller cannot see.
+     */
+    @TestVisible
     private static String joinMessages(Object raw) {
         List<String> parts = new List<String>();
         if (raw instanceof List<Object>) {
             for (Object o : (List<Object>) raw) {
-                if (o instanceof Map<String, Object>) {
-                    Object m = ((Map<String, Object>) o).get('message');
-                    if (m != null && String.isNotBlank(String.valueOf(m))) {
-                        parts.add(String.valueOf(m));
+                if (!(o instanceof Map<String, Object>)) {
+                    continue;
+                }
+                Map<String, Object> msg = (Map<String, Object>) o;
+                addPart(parts, msg.get('message'));
+                if (msg.get('result') instanceof List<Object>) {
+                    for (Object r : (List<Object>) msg.get('result')) {
+                        if (r instanceof Map<String, Object> && ((Map<String, Object>) r).get('value') instanceof Map<String, Object>) {
+                            addPart(parts, ((Map<String, Object>) ((Map<String, Object>) r).get('value')).get('message'));
+                        }
                     }
                 }
             }
         }
         return String.join(parts, ' ');
+    }
+
+    private static void addPart(List<String> parts, Object value) {
+        String s = value == null ? '' : String.valueOf(value).trim();
+        if (String.isNotBlank(s) && !parts.contains(s)) {
+            parts.add(s);
+        }
     }
 }

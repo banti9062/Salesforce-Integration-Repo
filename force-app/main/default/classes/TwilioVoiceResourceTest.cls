@@ -37,7 +37,7 @@ private class TwilioVoiceResourceTest {
             } else if (req.getEndpoint().endsWith('/messages')) {
                 res.setStatusCode(messageStatus);
                 res.setBody(messageStatus == 200
-                    ? '{"messages":[{"type":"Inform","message":"Found 1 Account: **Banti** (001jV00000MHZ7xQAH). See https://x.my.salesforce.com/001jV00000MHZ7xQAH"}]}'
+                    ? '{"messages":[{"type":"Inform","message":"Here is the Account I found.","result":[{"type":"copilotActionOutput/find_records","value":{"message":"Found 1 Account: **Banti** (001jV00000MHZ7xQAH). See https://x.my.salesforce.com/001jV00000MHZ7xQAH"}}]}]}'
                     : '{"error":"boom"}');
             } else {
                 res.setStatusCode(200);
