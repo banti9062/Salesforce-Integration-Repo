@@ -32,7 +32,7 @@ global without sharing class TwilioVoiceResource {
         String action = req.requestURI.substringAfterLast('/').toLowerCase();
         Map<String, String> params = req.params == null ? new Map<String, String>() : req.params;
 
-        if (VoicePhoneSettings.validateSignature() && !hasValidSignature(req, action, params)) {
+        if (VoicePhoneSettings.validateSignature() && !isAuthorized(req, action, params)) {
             res.statusCode = 403;
             return;
         }
@@ -166,14 +166,48 @@ global without sharing class TwilioVoiceResource {
 
     // ------------------------------------------------------------------ helpers
 
-    private static Boolean hasValidSignature(RestRequest req, String action, Map<String, String> params) {
-        String base = VoicePhoneSettings.webhookBaseUrl();
-        String token = VoicePhoneSettings.twilioAuthToken();
-        String signature = req.headers.get('X-Twilio-Signature');
-        if (signature == null) {
-            signature = req.headers.get('x-twilio-signature');
+    /**
+     * A request is accepted when either:
+     *  - it carries X-Twilio-Signature and the signature is valid, or
+     *  - it has no signature but its ?key= matches Webhook_Key__c.
+     * The second path exists because the trial "Try out Voice" custom webhook
+     * reaches us through TwilioProxy without a signature.
+     */
+    @TestVisible
+    private static Boolean isAuthorized(RestRequest req, String action, Map<String, String> params) {
+        String key = params.get('key');
+        String signature = header(req, 'X-Twilio-Signature');
+
+        if (String.isNotBlank(signature)) {
+            String base = VoicePhoneSettings.webhookBaseUrl();
+            if (base == null) {
+                return false;
+            }
+            // Twilio signs the full URL (query string included) plus the POST
+            // parameters; Apex merges query parameters into params, so take
+            // "key" back out of the signed parameter set.
+            Map<String, String> postParams = params.clone();
+            postParams.remove('key');
+            String url = base + '/' + action + (key == null ? '' : '?key=' + EncodingUtil.urlEncode(key, 'UTF-8'));
+            return TwilioRequestValidator.isValid(url, postParams, signature, VoicePhoneSettings.twilioAuthToken());
         }
-        return base != null && TwilioRequestValidator.isValid(base + '/' + action, params, signature, token);
+
+        String expected = VoicePhoneSettings.webhookKey();
+        return expected != null && key != null && sameSecret(expected, key);
+    }
+
+    private static Boolean sameSecret(String a, String b) {
+        return EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(a)))
+            == EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(b)));
+    }
+
+    private static String header(RestRequest req, String name) {
+        for (String k : req.headers.keySet()) {
+            if (k.equalsIgnoreCase(name)) {
+                return req.headers.get(k);
+            }
+        }
+        return null;
     }
 
     private static Voice_Call__c findCall(String callSid, String fromNumber) {
@@ -231,6 +265,9 @@ global without sharing class TwilioVoiceResource {
         /** Speaks text, then listens; Twilio posts the result to /speech. */
         public Twiml gatherSpeech(String text) {
             String action = VoicePhoneSettings.webhookBaseUrl() == null ? 'speech' : VoicePhoneSettings.webhookBaseUrl() + '/speech';
+            if (VoicePhoneSettings.webhookKey() != null) {
+                action += '?key=' + EncodingUtil.urlEncode(VoicePhoneSettings.webhookKey(), 'UTF-8');
+            }
             verbs.add('<Gather input="speech" method="POST" action="' + esc(action) + '"'
                 + ' language="' + esc(VoicePhoneSettings.language()) + '"'
                 + ' speechTimeout="auto" speechModel="phone_call" enhanced="true" actionOnEmptyResult="true">'

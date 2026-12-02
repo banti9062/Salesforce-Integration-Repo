@@ -48,6 +48,11 @@ public without sharing class VoicePhoneSettings {
         return String.isBlank(v) ? null : v.trim().removeEnd('/');
     }
 
+    public static String webhookKey() {
+        String v = get().Webhook_Key__c;
+        return String.isBlank(v) ? null : v.trim();
+    }
+
     public static String twilioAuthToken() {
         String v = get().Twilio_Auth_Token__c;
         return String.isBlank(v) ? null : v.trim();

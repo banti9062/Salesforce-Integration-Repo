@@ -5,6 +5,7 @@ private class TwilioVoiceResourceTest {
     private static final String TOKEN = 'test_auth_token_123';
     private static final String CALLER = '+919876543210';
     private static final String CALL_SID = 'CA00000000000000000000000000000001';
+    private static final String WEBHOOK_KEY = 'k3y-Test_123';
 
     // ---------------------------------------------------------------- setup
 
@@ -18,7 +19,8 @@ private class TwilioVoiceResourceTest {
             Webhook_Base_Url__c = BASE + '/',
             Agent_Api_Name__c = '0XxjV000000p2vpSAA',
             Speech_Language__c = 'en-IN',
-            Validate_Signature__c = true
+            Validate_Signature__c = true,
+            Webhook_Key__c = WEBHOOK_KEY
         );
     }
 
@@ -83,7 +85,7 @@ private class TwilioVoiceResourceTest {
 
         Assert.areEqual(200, RestContext.response.statusCode);
         Assert.isTrue(xml.contains('<Gather input="speech"'), xml);
-        Assert.isTrue(xml.contains('action="' + BASE + '/speech"'), xml);
+        Assert.isTrue(xml.contains('action="' + BASE + '/speech?key=' + WEBHOOK_KEY + '"'), 'Gather must carry the key: ' + xml);
         Assert.isTrue(xml.contains('language="en-IN"'), xml);
         Voice_Call__c call = [SELECT From_Number__c, Status__c FROM Voice_Call__c WHERE Call_Sid__c = :CALL_SID];
         Assert.areEqual(CALLER, call.From_Number__c);
@@ -127,6 +129,62 @@ private class TwilioVoiceResourceTest {
         TwilioVoiceResource.handle();
         Assert.areEqual(403, RestContext.response.statusCode);
         Assert.areEqual(0, [SELECT COUNT() FROM Voice_Call__c]);
+    }
+
+    // ---------------------------------------------------------------- webhook key (unsigned trial requests)
+
+    private static String postRaw(String action, Map<String, String> params, String signature) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/twilio/voice/' + action;
+        req.httpMethod = 'POST';
+        for (String k : params.keySet()) {
+            req.addParameter(k, params.get(k));
+        }
+        if (signature != null) {
+            req.addHeader('X-Twilio-Signature', signature);
+        }
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        VoicePhoneSettings.cached = null;
+        TwilioVoiceResource.handle();
+        return RestContext.response.responseBody == null ? '' : RestContext.response.responseBody.toString();
+    }
+
+    @IsTest
+    static void unsignedRequestWithCorrectKeyIsAccepted() {
+        Map<String, String> p = callParams(CALLER);
+        p.put('key', WEBHOOK_KEY);
+        String xml = postRaw('incoming', p, null);
+
+        Assert.areEqual(200, RestContext.response.statusCode);
+        Assert.isTrue(xml.contains('<Gather'), xml);
+        Assert.areEqual(1, [SELECT COUNT() FROM Voice_Call__c WHERE Call_Sid__c = :CALL_SID]);
+    }
+
+    @IsTest
+    static void unsignedRequestWithWrongKeyIsForbidden() {
+        Map<String, String> p = callParams(CALLER);
+        p.put('key', 'guessed-key');
+        postRaw('incoming', p, null);
+
+        Assert.areEqual(403, RestContext.response.statusCode);
+        Assert.areEqual(0, [SELECT COUNT() FROM Voice_Call__c]);
+    }
+
+    @IsTest
+    static void signedRequestWithKeyInUrlIsValidated() {
+        Map<String, String> postParams = callParams(CALLER);
+        String sig = TwilioRequestValidator.computeSignature(BASE + '/incoming?key=' + WEBHOOK_KEY, postParams, TOKEN);
+        Map<String, String> all = postParams.clone();
+        all.put('key', WEBHOOK_KEY);
+
+        postRaw('incoming', all, sig);
+        Assert.areEqual(200, RestContext.response.statusCode, 'valid signature over URL with key');
+
+        Map<String, String> tampered = all.clone();
+        tampered.put('From', '+14155550100');
+        postRaw('incoming', tampered, sig);
+        Assert.areEqual(403, RestContext.response.statusCode, 'a signature present must still be valid, key alone is not enough');
     }
 
     // ---------------------------------------------------------------- speech
