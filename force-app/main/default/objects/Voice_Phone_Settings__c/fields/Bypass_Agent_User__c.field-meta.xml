@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Bypass_Agent_User__c</fullName>
+    <description>Agent API bypassUser flag. Off: agent runs as the External Client App Run As user (employee agent). On: runs as the agent's own user (service agent).</description>
+    <label>Bypass Agent User</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AiAgentDefinitionVersion xmlns="http://soap.sforce.com/2006/04/metadata">
+    <articleAnswersGPTEnabled>false</articleAnswersGPTEnabled>
+    <billingMode>ActionBased</billingMode>
+    <citationsEnabled>false</citationsEnabled>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>The agent instructions</description>
+        <developerName>AgentScriptInternal_agent_instructions</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>Agent Instructions</label>
+        <visibility>Internal</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>The next topic to be visited</description>
+        <developerName>AgentScriptInternal_next_topic</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>Next Topic</label>
+        <visibility>Internal</visibility>
+    </conversationVariables>
+    <copilotPrimaryLanguage>en_US</copilotPrimaryLanguage>
+    <genAiPlannerName>Voice_CRM_Agent_v1</genAiPlannerName>
+    <isScriptCompatibleAgent>true</isScriptCompatibleAgent>
+    <knowledgeActionEnabled>false</knowledgeActionEnabled>
+    <knowledgeFallbackEnabled>false</knowledgeFallbackEnabled>
+    <planner>
+        <fullName>Voice_CRM_Agent_v1</fullName>
+        <agentGraphRef>20ZjV0000034yqI</agentGraphRef>
+        <description>Employee agent that creates, finds and updates Leads, Contacts, Accounts and Opportunities through the Voice CRM Apex actions.</description>
+        <localTopicLinks>
+            <genAiPluginName>agent_router</genAiPluginName>
+        </localTopicLinks>
+        <localTopicLinks>
+            <genAiPluginName>ambiguous_question</genAiPluginName>
+        </localTopicLinks>
+        <localTopicLinks>
+            <genAiPluginName>crm_records</genAiPluginName>
+        </localTopicLinks>
+        <localTopicLinks>
+            <genAiPluginName>off_topic</genAiPluginName>
+        </localTopicLinks>
+        <localTopics>
+            <canEscalate>false</canEscalate>
+            <description>Welcome the user and route the request to the right subagent</description>
+            <genAiPluginInstructions>
+                <description>You are a CRM assistant for Salesforce users. You create, find and update Leads, Contacts, Accounts and Opportunities using only the actions you are given. Never invent record Ids or field values.</description>
+                <developerName>instruction0_179jV000000qcfW</developerName>
+                <language>en_US</language>
+                <masterLabel>instruction0_179jV000000qcfW</masterLabel>
+                <sortOrder>1</sortOrder>
+            </genAiPluginInstructions>
+            <language>en_US</language>
+            <localDeveloperName>agent_router</localDeveloperName>
+            <masterLabel>Agent Router</masterLabel>
+            <pluginType>Topic</pluginType>
+        </localTopics>
+        <localTopics>
+            <canEscalate>false</canEscalate>
+            <description>Redirect conversation to relevant subagents when user request is too ambiguous</description>
+            <genAiPluginInstructions>
+                <description>You are a CRM assistant for Salesforce users. You create, find and update Leads, Contacts, Accounts and Opportunities using only the actions you are given. Never invent record Ids or field values.</description>
+                <developerName>instruction0_179jV000000qcfV</developerName>
+                <language>en_US</language>
+                <masterLabel>instruction0_179jV000000qcfV</masterLabel>
+                <sortOrder>1</sortOrder>
+            </genAiPluginInstructions>
+            <language>en_US</language>
+            <localDeveloperName>ambiguous_question</localDeveloperName>
+            <masterLabel>Ambiguous Question</masterLabel>
+            <pluginType>Topic</pluginType>
+        </localTopics>
+        <localTopics>
+            <canEscalate>false</canEscalate>
+            <description>Creates, finds and updates Lead, Contact, Account and Opportunity records. Use for any request to add, look up, show, change or edit these records.</description>
+            <genAiPluginInstructions>
+                <description>You are a CRM assistant for Salesforce users. You create, find and update Leads, Contacts, Accounts and Opportunities using only the actions you are given. Never invent record Ids or field values.</description>
+                <developerName>instruction0_179jV000000qcfY</developerName>
+                <language>en_US</language>
+                <masterLabel>instruction0_179jV000000qcfY</masterLabel>
+                <sortOrder>1</sortOrder>
+            </genAiPluginInstructions>
+            <language>en_US</language>
+            <localActionLinks>
+                <functionName>find_records</functionName>
+            </localActionLinks>
+            <localActionLinks>
+                <functionName>update_record</functionName>
+            </localActionLinks>
+            <localActionLinks>
+                <functionName>create_record</functionName>
+            </localActionLinks>
+            <localActions>
+                <description>Creates one Lead, Contact, Account or Opportunity with the field values the user gave.</description>
+                <invocationTarget>VoiceAgentCreateRecordAction</invocationTarget>
+                <invocationTargetType>apex</invocationTargetType>
+                <isConfirmationRequired>false</isConfirmationRequired>
+                <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+                <localDeveloperName>create_record</localDeveloperName>
+                <masterLabel>Create CRM Record</masterLabel>
+                <progressIndicatorMessage>Creating the record...</progressIndicatorMessage>
+            </localActions>
+            <localActions>
+                <description>Searches Leads, Contacts, Accounts or Opportunities by name and returns matching records with their Ids.</description>
+                <invocationTarget>VoiceAgentFindRecordsAction</invocationTarget>
+                <invocationTargetType>apex</invocationTargetType>
+                <isConfirmationRequired>false</isConfirmationRequired>
+                <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+                <localDeveloperName>find_records</localDeveloperName>
+                <masterLabel>Find CRM Records</masterLabel>
+                <progressIndicatorMessage>Searching...</progressIndicatorMessage>
+            </localActions>
+            <localActions>
+                <description>Updates fields on one existing Lead, Contact, Account or Opportunity, identified by Id or by search text that matches exactly one record.</description>
+                <invocationTarget>VoiceAgentUpdateRecordAction</invocationTarget>
+                <invocationTargetType>apex</invocationTargetType>
+                <isConfirmationRequired>true</isConfirmationRequired>
+                <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+                <localDeveloperName>update_record</localDeveloperName>
+                <masterLabel>Update CRM Record</masterLabel>
+                <progressIndicatorMessage>Updating the record...</progressIndicatorMessage>
+            </localActions>
+            <localDeveloperName>crm_records</localDeveloperName>
+            <masterLabel>CRM Records</masterLabel>
+            <pluginType>Topic</pluginType>
+        </localTopics>
+        <localTopics>
+            <canEscalate>false</canEscalate>
+            <description>Redirect conversation to relevant subagents when user request goes off-topic</description>
+            <genAiPluginInstructions>
+                <description>You are a CRM assistant for Salesforce users. You create, find and update Leads, Contacts, Accounts and Opportunities using only the actions you are given. Never invent record Ids or field values.</description>
+                <developerName>instruction0_179jV000000qcfX</developerName>
+                <language>en_US</language>
+                <masterLabel>instruction0_179jV000000qcfX</masterLabel>
+                <sortOrder>1</sortOrder>
+            </genAiPluginInstructions>
+            <language>en_US</language>
+            <localDeveloperName>off_topic</localDeveloperName>
+            <masterLabel>Off Topic</masterLabel>
+            <pluginType>Topic</pluginType>
+        </localTopics>
+        <masterLabel>Voice CRM Agent</masterLabel>
+        <plannerType>Atlas__ConcurrentMultiAgentOrchestration</plannerType>
+    </planner>
+    <smallTalkEnabled>false</smallTalkEnabled>
+    <staticPromptsEnabled>false</staticPromptsEnabled>
+    <status>Inactive</status>
+    <stopRecPrompts>false</stopRecPrompts>
+    <surfacesEnabled>false</surfacesEnabled>
+    <toneType>Casual</toneType>
+    <version>1</version>
+    <welcomeMessage>Hi! I can create, find and update Leads, Contacts, Accounts and Opportunities. What would you like to do?</welcomeMessage>
+</AiAgentDefinitionVersion>

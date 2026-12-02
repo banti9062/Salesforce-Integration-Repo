@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Webhook_Key__c</fullName>
+    <description>Secret added to the webhook URL as ?key=... Used when Twilio does not sign requests (trial "Try out Voice" custom webhook). Requests with a valid X-Twilio-Signature are accepted without it.</description>
+    <label>Webhook Key</label>
+    <length>64</length>
+    <type>Text</type>
+</CustomField>

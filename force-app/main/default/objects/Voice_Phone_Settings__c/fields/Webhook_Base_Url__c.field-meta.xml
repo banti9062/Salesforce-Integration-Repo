@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Webhook_Base_Url__c</fullName>
+    <description>Public URL Twilio calls, without trailing slash, ending in /services/apexrest/twilio/voice</description>
+    <label>Webhook Base URL</label>
+    <length>255</length>
+    <type>Text</type>
+</CustomField>
