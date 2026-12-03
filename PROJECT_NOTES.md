@@ -25,10 +25,11 @@ Publishes LinkedIn_Post__c records to LinkedIn, now or on a schedule.
 Call +1 737 250 8034; the Agentforce agent creates, finds and updates Leads, Contacts, Accounts and Opportunities and answers by voice (Twilio).
 
 - **Apex classes (agent actions):** VoiceAgentExecutorAdapter, VoiceAgentActionSupport, VoiceAgentCreateRecordAction, VoiceAgentFindRecordsAction, VoiceAgentUpdateRecordAction
+- **Apex classes (caller flow, 03-12-2026):** VoiceCallerService, VoiceCallerIdentifyAction, VoiceCallerFindAction, VoiceCallerCreateAction, VoiceCallerUpdateAction, VoiceCallerDeleteAction (test: VoiceCallerActionsTest). The agent first identifies the caller as one Account (name or phone; asks for phone if several match), then only works with that Account: create Account (Parent = caller), Contact or Opportunity; count, update and delete the caller's Contacts and Opportunities.
 - **Apex classes (phone line):** TwilioVoiceResource, AgentforceAgentClient, TwilioRequestValidator, VoicePhoneSettings
 - **Test classes:** VoiceAgentActionsTest, TwilioVoiceResourceTest
 - **Agent:** Voice_CRM_Agent (aiAuthoringBundles, aiAgents, aiAgentDefinitionVersions #1 and #2)
-- **Objects:** Voice_Phone_Settings__c (custom setting), Voice_Call__c (call log)
+- **Objects:** Voice_Phone_Settings__c (custom setting), Voice_Call__c (call log), Voice_Caller_Session__c (identified caller + token)
 - **Credentials:** Agentforce_Agent_API (External + Named Credential)
 - **Permission sets:** Voice_Agent_Actions, Voice_Phone_Guest, Voice_Phone_Admin
 - **Outside the repo (set up in the org / Twilio):** External Client App "Voice Phone Agent", Twilio trial number and inbound webhook

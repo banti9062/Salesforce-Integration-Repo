@@ -1,0 +1,21 @@
+{
+  "required" : [ "nameOrPhone" ],
+  "unevaluatedProperties" : false,
+  "properties" : {
+    "nameOrPhone" : {
+      "title" : "Name or Phone",
+      "description" : "What the caller said to identify themselves: their name, company name or phone number.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "phone" : {
+      "title" : "Phone",
+      "description" : "Caller phone number, when they gave it in addition to the name.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    }
+  },
+  "lightning:type" : "lightning__objectType"
+}

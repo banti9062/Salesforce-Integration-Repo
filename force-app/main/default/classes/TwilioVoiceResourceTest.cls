@@ -336,6 +336,6 @@ private class TwilioVoiceResourceTest {
 
         Assert.areEqual(0, mock.calls.size(), 'agent must not be called: ' + mock.calls);
         Assert.isTrue(xml.contains('<Gather') && !xml.contains('<Say'), 'keep listening silently: ' + xml);
-        Assert.isTrue(xml.contains('speechTimeout="2"') && xml.contains('hints="create, find'), xml);
+        Assert.isTrue(xml.contains('speechTimeout="2"') && xml.contains('hints="my name is, my phone number is'), xml);
     }
 }

@@ -1,0 +1,42 @@
+{
+  "required" : [ "sessionToken", "objectName", "fieldValuesJson" ],
+  "unevaluatedProperties" : false,
+  "properties" : {
+    "fieldValuesJson" : {
+      "title" : "Field Values JSON",
+      "description" : "JSON object of field API names to new values, for example {\"Phone\":\"9876543210\"}.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "objectName" : {
+      "title" : "Object Name",
+      "description" : "Contact or Opportunity.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "recordId" : {
+      "title" : "Record Id",
+      "description" : "Id from Find Caller Records, if known.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "searchText" : {
+      "title" : "Search Text",
+      "description" : "Name of the record when there is no Id.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "sessionToken" : {
+      "title" : "Session Token",
+      "description" : "Token from Identify Caller.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    }
+  },
+  "lightning:type" : "lightning__objectType"
+}

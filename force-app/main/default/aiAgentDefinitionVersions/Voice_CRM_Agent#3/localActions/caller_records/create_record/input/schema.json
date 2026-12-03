@@ -1,0 +1,28 @@
+{
+  "required" : [ "sessionToken", "objectName", "fieldValuesJson" ],
+  "unevaluatedProperties" : false,
+  "properties" : {
+    "fieldValuesJson" : {
+      "title" : "Field Values JSON",
+      "description" : "JSON object of field API names to values, for example {\"LastName\":\"Shah\"}.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "objectName" : {
+      "title" : "Object Name",
+      "description" : "Account, Contact or Opportunity.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "sessionToken" : {
+      "title" : "Session Token",
+      "description" : "Token from Identify Caller.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    }
+  },
+  "lightning:type" : "lightning__objectType"
+}

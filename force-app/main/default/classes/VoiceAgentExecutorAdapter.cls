@@ -86,7 +86,7 @@ public with sharing class VoiceAgentExecutorAdapter {
      * values and reject anything else with the list of valid options.
      */
     @TestVisible
-    private static Map<String, Object> normalizePicklists(String objectName, Map<String, Object> fields) {
+    public static Map<String, Object> normalizePicklists(String objectName, Map<String, Object> fields) {
         if (fields == null) {
             return fields;
         }

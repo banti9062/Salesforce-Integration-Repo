@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AiAgentDefinitionVersion xmlns="http://soap.sforce.com/2006/04/metadata">
+    <articleAnswersGPTEnabled>false</articleAnswersGPTEnabled>
+    <billingMode>ActionBased</billingMode>
+    <citationsEnabled>false</citationsEnabled>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>The agent instructions</description>
+        <developerName>AgentScriptInternal_agent_instructions</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>Agent Instructions</label>
+        <visibility>Internal</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>The next topic to be visited</description>
+        <developerName>AgentScriptInternal_next_topic</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>Next Topic</label>
+        <visibility>Internal</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>Name of the caller&apos;s Account once identified.</description>
+        <developerName>caller_account_name</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>Caller Account Name</label>
+        <visibility>Internal</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>Session token from Identify Caller. Empty until the caller is identified.</description>
+        <developerName>caller_token</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>Caller Token</label>
+        <visibility>Internal</visibility>
+    </conversationVariables>
+    <copilotPrimaryLanguage>en_US</copilotPrimaryLanguage>
+    <genAiPlannerName>Voice_CRM_Agent_v3</genAiPlannerName>
+    <isScriptCompatibleAgent>true</isScriptCompatibleAgent>
+    <knowledgeActionEnabled>false</knowledgeActionEnabled>
+    <knowledgeFallbackEnabled>false</knowledgeFallbackEnabled>
+    <planner>
+        <fullName>Voice_CRM_Agent_v3</fullName>
+        <agentGraphRef>20ZjV00000358JN</agentGraphRef>
+        <description>Phone agent that identifies the caller&apos;s Account by name or phone number, then creates records and finds, counts, updates and deletes that Account&apos;s Contacts and Opportunities through the Voice Caller Apex actions.</description>
+        <localTopicLinks>
+            <genAiPluginName>agent_router</genAiPluginName>
+        </localTopicLinks>
+        <localTopicLinks>
+            <genAiPluginName>ambiguous_question</genAiPluginName>
+        </localTopicLinks>
+        <localTopicLinks>
+            <genAiPluginName>caller_records</genAiPluginName>
+        </localTopicLinks>
+        <localTopicLinks>
+            <genAiPluginName>identify_caller</genAiPluginName>
+        </localTopicLinks>
+        <localTopicLinks>
+            <genAiPluginName>off_topic</genAiPluginName>
+        </localTopicLinks>
+        <localTopics>
+            <canEscalate>false</canEscalate>
+            <description>Identify the caller first, then route the request to the right subagent</description>
+            <genAiPluginInstructions>
+                <description>You are a phone CRM assistant for customers. First you identify the caller as one Account from their name or phone number. Then you help them with their own Contacts and Opportunities and with creating new records, using only the actions you are given. Never invent record Ids or field values. Your replies are read aloud on a phone call: answer in one or two short sentences, no lists, no links, no emoji, and ask only one question at a time.</description>
+                <developerName>instruction0_179jV000000qfAP</developerName>
+                <language>en_US</language>
+                <masterLabel>instruction0_179jV000000qfAP</masterLabel>
+                <sortOrder>1</sortOrder>
+            </genAiPluginInstructions>
+            <language>en_US</language>
+            <localDeveloperName>agent_router</localDeveloperName>
+            <masterLabel>Agent Router</masterLabel>
+            <pluginType>Topic</pluginType>
+        </localTopics>
+        <localTopics>
+            <canEscalate>false</canEscalate>
+            <description>Redirect conversation to relevant subagents when user request is too ambiguous</description>
+            <genAiPluginInstructions>
+                <description>You are a phone CRM assistant for customers. First you identify the caller as one Account from their name or phone number. Then you help them with their own Contacts and Opportunities and with creating new records, using only the actions you are given. Never invent record Ids or field values. Your replies are read aloud on a phone call: answer in one or two short sentences, no lists, no links, no emoji, and ask only one question at a time.</description>
+                <developerName>instruction0_179jV000000qfAO</developerName>
+                <language>en_US</language>
+                <masterLabel>instruction0_179jV000000qfAO</masterLabel>
+                <sortOrder>1</sortOrder>
+            </genAiPluginInstructions>
+            <language>en_US</language>
+            <localDeveloperName>ambiguous_question</localDeveloperName>
+            <masterLabel>Ambiguous Question</masterLabel>
+            <pluginType>Topic</pluginType>
+        </localTopics>
+        <localTopics>
+            <canEscalate>false</canEscalate>
+            <description>For an identified caller: creates Accounts, Contacts and Opportunities, and finds, counts, updates and deletes the caller&apos;s own Contacts and Opportunities.</description>
+            <genAiPluginInstructions>
+                <description>You are a phone CRM assistant for customers. First you identify the caller as one Account from their name or phone number. Then you help them with their own Contacts and Opportunities and with creating new records, using only the actions you are given. Never invent record Ids or field values. Your replies are read aloud on a phone call: answer in one or two short sentences, no lists, no links, no emoji, and ask only one question at a time.</description>
+                <developerName>instruction0_179jV000000qfAN</developerName>
+                <language>en_US</language>
+                <masterLabel>instruction0_179jV000000qfAN</masterLabel>
+                <sortOrder>1</sortOrder>
+            </genAiPluginInstructions>
+            <language>en_US</language>
+            <localActionLinks>
+                <functionName>create_record</functionName>
+            </localActionLinks>
+            <localActionLinks>
+                <functionName>delete_record</functionName>
+            </localActionLinks>
+            <localActionLinks>
+                <functionName>update_record</functionName>
+            </localActionLinks>
+            <localActionLinks>
+                <functionName>find_records</functionName>
+            </localActionLinks>
+            <localActions>
+                <description>Creates an Account (child of the caller&apos;s Account), or a Contact or Opportunity under the caller&apos;s Account.</description>
+                <invocationTarget>VoiceCallerCreateAction</invocationTarget>
+                <invocationTargetType>apex</invocationTargetType>
+                <isConfirmationRequired>false</isConfirmationRequired>
+                <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+                <localDeveloperName>create_record</localDeveloperName>
+                <masterLabel>Create Caller Record</masterLabel>
+                <progressIndicatorMessage>Creating the record...</progressIndicatorMessage>
+            </localActions>
+            <localActions>
+                <description>Deletes one Contact or Opportunity that belongs to the caller&apos;s Account. Only after the caller said yes.</description>
+                <invocationTarget>VoiceCallerDeleteAction</invocationTarget>
+                <invocationTargetType>apex</invocationTargetType>
+                <isConfirmationRequired>false</isConfirmationRequired>
+                <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+                <localDeveloperName>delete_record</localDeveloperName>
+                <masterLabel>Delete Caller Record</masterLabel>
+                <progressIndicatorMessage>Deleting the record...</progressIndicatorMessage>
+            </localActions>
+            <localActions>
+                <description>Lists and counts the caller&apos;s Contacts or Opportunities, optionally filtered by name.</description>
+                <invocationTarget>VoiceCallerFindAction</invocationTarget>
+                <invocationTargetType>apex</invocationTargetType>
+                <isConfirmationRequired>false</isConfirmationRequired>
+                <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+                <localDeveloperName>find_records</localDeveloperName>
+                <masterLabel>Find Caller Records</masterLabel>
+                <progressIndicatorMessage>Checking...</progressIndicatorMessage>
+            </localActions>
+            <localActions>
+                <description>Updates one Contact or Opportunity that belongs to the caller&apos;s Account.</description>
+                <invocationTarget>VoiceCallerUpdateAction</invocationTarget>
+                <invocationTargetType>apex</invocationTargetType>
+                <isConfirmationRequired>false</isConfirmationRequired>
+                <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+                <localDeveloperName>update_record</localDeveloperName>
+                <masterLabel>Update Caller Record</masterLabel>
+                <progressIndicatorMessage>Updating the record...</progressIndicatorMessage>
+            </localActions>
+            <localDeveloperName>caller_records</localDeveloperName>
+            <masterLabel>Caller Records</masterLabel>
+            <pluginType>Topic</pluginType>
+        </localTopics>
+        <localTopics>
+            <canEscalate>false</canEscalate>
+            <description>Identifies the caller as one Account from the name or phone number they say. Use at the start of every call and whenever the caller is not identified yet.</description>
+            <genAiPluginInstructions>
+                <description>You are a phone CRM assistant for customers. First you identify the caller as one Account from their name or phone number. Then you help them with their own Contacts and Opportunities and with creating new records, using only the actions you are given. Never invent record Ids or field values. Your replies are read aloud on a phone call: answer in one or two short sentences, no lists, no links, no emoji, and ask only one question at a time.</description>
+                <developerName>instruction0_179jV000000qfAL</developerName>
+                <language>en_US</language>
+                <masterLabel>instruction0_179jV000000qfAL</masterLabel>
+                <sortOrder>1</sortOrder>
+            </genAiPluginInstructions>
+            <language>en_US</language>
+            <localActionLinks>
+                <functionName>identify_caller</functionName>
+            </localActionLinks>
+            <localActions>
+                <description>Finds the caller&apos;s Account from the name or phone number they said.</description>
+                <invocationTarget>VoiceCallerIdentifyAction</invocationTarget>
+                <invocationTargetType>apex</invocationTargetType>
+                <isConfirmationRequired>false</isConfirmationRequired>
+                <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+                <localDeveloperName>identify_caller</localDeveloperName>
+                <masterLabel>Identify Caller</masterLabel>
+                <progressIndicatorMessage>Looking you up...</progressIndicatorMessage>
+            </localActions>
+            <localDeveloperName>identify_caller</localDeveloperName>
+            <masterLabel>Identify Caller</masterLabel>
+            <pluginType>Topic</pluginType>
+        </localTopics>
+        <localTopics>
+            <canEscalate>false</canEscalate>
+            <description>Redirect conversation to relevant subagents when user request goes off-topic</description>
+            <genAiPluginInstructions>
+                <description>You are a phone CRM assistant for customers. First you identify the caller as one Account from their name or phone number. Then you help them with their own Contacts and Opportunities and with creating new records, using only the actions you are given. Never invent record Ids or field values. Your replies are read aloud on a phone call: answer in one or two short sentences, no lists, no links, no emoji, and ask only one question at a time.</description>
+                <developerName>instruction0_179jV000000qfAM</developerName>
+                <language>en_US</language>
+                <masterLabel>instruction0_179jV000000qfAM</masterLabel>
+                <sortOrder>1</sortOrder>
+            </genAiPluginInstructions>
+            <language>en_US</language>
+            <localDeveloperName>off_topic</localDeveloperName>
+            <masterLabel>Off Topic</masterLabel>
+            <pluginType>Topic</pluginType>
+        </localTopics>
+        <masterLabel>Voice CRM Agent</masterLabel>
+        <plannerType>Atlas__ConcurrentMultiAgentOrchestration</plannerType>
+    </planner>
+    <smallTalkEnabled>false</smallTalkEnabled>
+    <staticPromptsEnabled>false</staticPromptsEnabled>
+    <status>Inactive</status>
+    <stopRecPrompts>false</stopRecPrompts>
+    <surfacesEnabled>false</surfacesEnabled>
+    <toneType>Casual</toneType>
+    <version>3</version>
+    <welcomeMessage>Welcome! Please tell me your name or phone number.</welcomeMessage>
+</AiAgentDefinitionVersion>
