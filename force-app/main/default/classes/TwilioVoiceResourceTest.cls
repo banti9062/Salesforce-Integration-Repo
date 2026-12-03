@@ -189,15 +189,43 @@ private class TwilioVoiceResourceTest {
 
     // ---------------------------------------------------------------- speech
 
+    /** One caller turn as Twilio runs it: /speech answers "one moment" + Redirect, then /process asks the agent. */
+    private static String turn(String text) {
+        post('speech', speech(text), true);
+        Test.startTest(); // separates the /speech DML from the /process callout, as two real requests are
+        String xml = post('process', callParams(CALLER), true);
+        Test.stopTest();
+        return xml;
+    }
+
+    @IsTest
+    static void speechAnswersAtOnceAndRedirectsToProcess() {
+        AgentApiMock mock = new AgentApiMock();
+        Test.setMock(HttpCalloutMock.class, mock);
+        post('incoming', callParams(CALLER), true);
+
+        String xml = post('speech', speech('Find account Banti'), true);
+
+        Assert.areEqual(0, mock.calls.size(), 'the agent is called in /process, not /speech: ' + mock.calls);
+        Assert.isTrue(xml.contains(TwilioVoiceResource.FILLERS[0]), xml);
+        Assert.isTrue(xml.contains('<Redirect method="POST">' + BASE + '/process?key=' + WEBHOOK_KEY + '</Redirect>'), xml);
+        Assert.areEqual('Find account Banti', [SELECT Pending_Speech__c FROM Voice_Call__c WHERE Call_Sid__c = :CALL_SID].Pending_Speech__c);
+
+        Test.startTest();
+        String again = post('process', callParams(CALLER), true);
+        Assert.isTrue(again.contains('Found 1 Account'), again);
+        String retried = post('process', callParams(CALLER), true);
+        Test.stopTest();
+        Assert.isTrue(retried.contains('<Gather') && !retried.contains('Found 1 Account'), 'a repeated /process only listens: ' + retried);
+    }
+
     @IsTest
     static void speechGoesToAgentAndReplyIsSpoken() {
         AgentApiMock mock = new AgentApiMock();
         Test.setMock(HttpCalloutMock.class, mock);
         post('incoming', callParams(CALLER), true);
 
-        Test.startTest();
-        String xml = post('speech', speech('Find account Banti'), true);
-        Test.stopTest();
+        String xml = turn('Find account Banti');
 
         Assert.isTrue(xml.contains('Found 1 Account: Banti.'), xml);
         Assert.isFalse(xml.contains('001jV00000MHZ7xQAH'), 'Record Ids and links must not be spoken: ' + xml);
@@ -218,9 +246,7 @@ private class TwilioVoiceResourceTest {
         Test.setMock(HttpCalloutMock.class, mock);
         insert new Voice_Call__c(Call_Sid__c = CALL_SID, From_Number__c = CALLER, Agent_Session_Id__c = 'sess-5', Sequence__c = 3, Status__c = 'In Progress');
 
-        Test.startTest();
-        post('speech', speech('And find lead Ravi'), true);
-        Test.stopTest();
+        turn('And find lead Ravi');
 
         Assert.areEqual(1, mock.calls.size(), 'no new session: ' + mock.calls);
         Assert.isTrue(mock.calls[0].endsWith('/sessions/sess-5/messages'), mock.calls[0]);
@@ -233,9 +259,7 @@ private class TwilioVoiceResourceTest {
         mock.messageStatus = 500;
         Test.setMock(HttpCalloutMock.class, mock);
 
-        Test.startTest();
-        String xml = post('speech', speech('Create a lead'), true);
-        Test.stopTest();
+        String xml = turn('Create a lead');
 
         Assert.isTrue(xml.contains('something went wrong') && xml.contains('<Gather'), xml);
         Voice_Call__c call = [SELECT Last_Error__c FROM Voice_Call__c WHERE Call_Sid__c = :CALL_SID];

@@ -1,7 +1,8 @@
 /**
  * Twilio voice webhooks for the phone agent, served by the VoiceBot Site:
  *   https://<site>/voicebot/services/apexrest/twilio/voice/incoming  (number's "A call comes in")
- *   https://<site>/voicebot/services/apexrest/twilio/voice/speech    (Gather action, set by us)
+ *   https://<site>/voicebot/services/apexrest/twilio/voice/speech    (Gather action, set by us: says "one moment" at once)
+ *   https://<site>/voicebot/services/apexrest/twilio/voice/process   (Redirect after "one moment": asks the agent, speaks the reply)
  *   https://<site>/voicebot/services/apexrest/twilio/voice/status    (number's "Call status changes")
  *
  * Call loop: Twilio transcribes the caller's speech -> we send the text to the
@@ -24,6 +25,14 @@ global without sharing class TwilioVoiceResource {
     private static final String SPEECH_HINTS =
         'my name is, my phone number is, create, find, update, delete, how many, search, contact, contacts, account, accounts, opportunity, opportunities, '
         + 'phone number, email, company, industry, status, stage, amount, close date, yes, no, Agentforce';
+    /** Said straight after the caller speaks, while the agent works; rotates each turn. */
+    @TestVisible private static final List<String> FILLERS = new List<String>{
+        // About 3 seconds each, so the phrase covers most of the agent's thinking time.
+        'Okay, please hold on, I am checking that in Salesforce.',
+        'Sure, one moment please, I am working on it in Salesforce.',
+        'Alright, give me a few seconds while I look that up.',
+        'Got it, please stay on the line while I check that for you.'
+    };
     private static final Set<String> BYE_PHRASES = new Set<String>{
         'bye', 'goodbye', 'good bye', 'bye bye', 'thats all', 'that is all', 'hang up', 'end the call', 'end call'
     };
@@ -46,6 +55,8 @@ global without sharing class TwilioVoiceResource {
                 twiml = onIncoming(params);
             } else if (action == 'speech') {
                 twiml = onSpeech(params);
+            } else if (action == 'process') {
+                twiml = onProcess(params);
             } else if (action == 'status') {
                 onStatus(params);
                 twiml = new Twiml().toXml();
@@ -90,8 +101,12 @@ global without sharing class TwilioVoiceResource {
         String speech = p.get('SpeechResult') == null ? '' : p.get('SpeechResult').trim();
 
         if (String.isBlank(speech)) {
+            // Log what Twilio sent, so a call where the caller "was not heard" can be checked later.
+            appendTranscript(call, '(no speech recognised; Confidence=' + p.get('Confidence')
+                + ', CallStatus=' + p.get('CallStatus') + ')');
             if (call.Status__c == 'No Input') {
                 call.Status__c = 'Completed';
+                appendTranscript(call, 'Agent: I still cannot hear you. Goodbye.');
                 upsert call Call_Sid__c;
                 return new Twiml().say('I still cannot hear you. Goodbye.').hangup().toXml();
             }
@@ -124,6 +139,25 @@ global without sharing class TwilioVoiceResource {
             return new Twiml().say(GOODBYE).hangup().toXml();
         }
 
+        // Answer at once with a short phrase so the caller knows we are working,
+        // then Twilio calls /process, which asks the agent (a few seconds).
+        Integer turn = (call.Sequence__c == null ? 0 : call.Sequence__c.intValue());
+        call.Pending_Speech__c = speech;
+        upsert call Call_Sid__c;
+        return new Twiml().say(FILLERS.get(Math.mod(turn, FILLERS.size()))).redirect('process').toXml();
+    }
+
+    private static String onProcess(Map<String, String> p) {
+        if (!VoicePhoneSettings.isEnabled() || !VoicePhoneSettings.isAllowedCaller(p.get('From'))) {
+            return new Twiml().say(NOT_AVAILABLE).hangup().toXml();
+        }
+        Voice_Call__c call = findCall(p.get('CallSid'), p.get('From'));
+        String speech = call.Pending_Speech__c;
+        if (String.isBlank(speech)) {
+            // Nothing waiting (for example Twilio retried the redirect): just listen again.
+            return new Twiml().gatherSpeech(null).toXml();
+        }
+
         // Callouts first (no DML may happen before them in this request).
         String reply;
         try {
@@ -147,6 +181,7 @@ global without sharing class TwilioVoiceResource {
 
         String spoken = forSpeech(reply);
         appendTranscript(call, 'Agent: ' + spoken);
+        call.Pending_Speech__c = null;
         upsert call Call_Sid__c;
         return new Twiml().gatherSpeech(spoken).toXml();
     }
@@ -223,7 +258,7 @@ global without sharing class TwilioVoiceResource {
 
     private static Voice_Call__c findCall(String callSid, String fromNumber) {
         List<Voice_Call__c> calls = [
-            SELECT Id, Call_Sid__c, From_Number__c, Agent_Session_Id__c, Sequence__c, Status__c, Transcript__c, Last_Error__c
+            SELECT Id, Call_Sid__c, From_Number__c, Agent_Session_Id__c, Sequence__c, Status__c, Transcript__c, Last_Error__c, Pending_Speech__c
             FROM Voice_Call__c WHERE Call_Sid__c = :callSid LIMIT 1
         ];
         if (!calls.isEmpty()) {
@@ -284,18 +319,30 @@ global without sharing class TwilioVoiceResource {
             return this;
         }
 
+        /** Tells Twilio to POST the call to another of our endpoints next (same key as the Gather). */
+        public Twiml redirect(String endpoint) {
+            verbs.add('<Redirect method="POST">' + esc(endpointUrl(endpoint)) + '</Redirect>');
+            return this;
+        }
+
+        private String endpointUrl(String endpoint) {
+            String url = VoicePhoneSettings.webhookBaseUrl() == null ? endpoint : VoicePhoneSettings.webhookBaseUrl() + '/' + endpoint;
+            if (VoicePhoneSettings.webhookKey() != null) {
+                url += '?key=' + EncodingUtil.urlEncode(VoicePhoneSettings.webhookKey(), 'UTF-8');
+            }
+            return url;
+        }
+
         /** Speaks text, then listens; Twilio posts the result to /speech. */
         public Twiml gatherSpeech(String text) {
-            String action = VoicePhoneSettings.webhookBaseUrl() == null ? 'speech' : VoicePhoneSettings.webhookBaseUrl() + '/speech';
-            if (VoicePhoneSettings.webhookKey() != null) {
-                action += '?key=' + EncodingUtil.urlEncode(VoicePhoneSettings.webhookKey(), 'UTF-8');
-            }
+            String action = endpointUrl('speech');
             // speechTimeout=2: wait 2 s of silence before sending, so a phone
             // number spoken in chunks ("98765 ... 43210") stays one sentence.
+            // timeout=8: the caller gets 8 s (Twilio default 5) to start talking after the prompt.
             // hints: words the recogniser should prefer ("create", not "skating").
             verbs.add('<Gather input="speech" method="POST" action="' + esc(action) + '"'
                 + ' language="' + esc(VoicePhoneSettings.language()) + '"'
-                + ' speechTimeout="2" speechModel="phone_call" enhanced="true" actionOnEmptyResult="true"'
+                + ' timeout="8" speechTimeout="2" speechModel="phone_call" enhanced="true" actionOnEmptyResult="true"'
                 + ' hints="' + esc(SPEECH_HINTS) + '">'
                 + (String.isBlank(text) ? '' : sayTag(text)) + '</Gather>');
             return this;
