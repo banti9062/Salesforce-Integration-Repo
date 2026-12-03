@@ -1,0 +1,35 @@
+{
+  "required" : [ "sessionToken", "objectName" ],
+  "unevaluatedProperties" : false,
+  "properties" : {
+    "objectName" : {
+      "title" : "Object Name",
+      "description" : "Contact or Opportunity.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "recordId" : {
+      "title" : "Record Id",
+      "description" : "Id from Find Caller Records, if known.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "searchText" : {
+      "title" : "Search Text",
+      "description" : "Exact name of the record when there is no Id.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "sessionToken" : {
+      "title" : "Session Token",
+      "description" : "Token from Identify Caller.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    }
+  },
+  "lightning:type" : "lightning__objectType"
+}

@@ -16,13 +16,13 @@
 global without sharing class TwilioVoiceResource {
 
     @TestVisible private static final String GREETING =
-        'Hi, this is your Voice CRM agent. You can create, find or update leads, contacts, accounts and opportunities. How can I help?';
+        'Welcome to the Voice CRM agent! Please tell me your name or phone number.';
     @TestVisible private static final String NOT_AVAILABLE = 'Sorry, the voice agent is not available right now. Goodbye.';
     @TestVisible private static final String GOODBYE = 'Okay, goodbye!';
     private static final String NO_INPUT = 'Sorry, I did not catch that. Please say it again.';
     private static final String ERROR_REPLY = 'Sorry, something went wrong on my side. Please try again.';
     private static final String SPEECH_HINTS =
-        'create, find, update, search, lead, leads, contact, contacts, account, accounts, opportunity, opportunities, '
+        'my name is, my phone number is, create, find, update, delete, how many, search, contact, contacts, account, accounts, opportunity, opportunities, '
         + 'phone number, email, company, industry, status, stage, amount, close date, yes, no, Agentforce';
     private static final Set<String> BYE_PHRASES = new Set<String>{
         'bye', 'goodbye', 'good bye', 'bye bye', 'thats all', 'that is all', 'hang up', 'end the call', 'end call'

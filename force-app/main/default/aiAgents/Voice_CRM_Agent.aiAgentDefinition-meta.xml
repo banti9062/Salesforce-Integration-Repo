@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <AiAgentDefinition xmlns="http://soap.sforce.com/2006/04/metadata">
     <agentDSLEnabled>true</agentDSLEnabled>
-    <agentDescription>Employee agent that creates, finds and updates Leads, Contacts, Accounts and Opportunities through the Voice CRM Apex actions.</agentDescription>
+    <agentDescription>Phone agent that identifies the caller&apos;s Account by name or phone number, then creates records and finds, counts, updates and deletes that Account&apos;s Contacts and Opportunities through the Voice Caller Apex actions.</agentDescription>
     <agentType>AgentforceEmployeeAgent</agentType>
     <logPrivateConversationData>false</logPrivateConversationData>
     <richContentEnabled>true</richContentEnabled>
