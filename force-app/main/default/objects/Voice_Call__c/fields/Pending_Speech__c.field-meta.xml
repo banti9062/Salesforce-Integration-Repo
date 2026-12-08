@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Pending_Speech__c</fullName>
+    <description>What the caller just said, kept between /speech (which answers &quot;one moment&quot; at once) and /process (which asks the agent).</description>
     <label>Pending Speech</label>
-    <description>What the caller just said, kept between /speech (which answers "one moment" at once) and /process (which asks the agent).</description>
     <length>4000</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>3</visibleLines>
 </CustomField>

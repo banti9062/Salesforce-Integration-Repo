@@ -22,8 +22,8 @@
     <masterLabel>VoiceBot</masterLabel>
     <redirectToCustomDomain>false</redirectToCustomDomain>
     <referrerPolicyOriginWhenCrossOrigin>true</referrerPolicyOriginWhenCrossOrigin>
-    <siteAdmin>REPLACE_WITH_YOUR_ADMIN_USERNAME</siteAdmin>
-    <siteGuestRecordDefaultOwner>REPLACE_WITH_YOUR_ADMIN_USERNAME</siteGuestRecordDefaultOwner>
+    <siteAdmin>salesforcedc.com74@agentforce.com</siteAdmin>
+    <siteGuestRecordDefaultOwner>salesforcedc.com74@agentforce.com</siteGuestRecordDefaultOwner>
     <siteType>Visualforce</siteType>
     <urlPathPrefix>voicebot</urlPathPrefix>
 </CustomSite>

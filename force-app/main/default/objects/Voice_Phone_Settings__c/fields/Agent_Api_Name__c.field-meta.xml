@@ -2,7 +2,11 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Agent_Api_Name__c</fullName>
     <description>API name of the Agentforce agent that answers calls. Blank means Voice_CRM_Agent.</description>
+    <externalId>false</externalId>
     <label>Agent API Name</label>
     <length>80</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
     <type>Text</type>
+    <unique>false</unique>
 </CustomField>
