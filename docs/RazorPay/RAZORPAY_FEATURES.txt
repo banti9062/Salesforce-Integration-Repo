@@ -1,0 +1,105 @@
+====================================================================
+ RAZORPAY PAYMENT LINKS FOR SALESFORCE: FEATURES & USE CASE
+====================================================================
+
+WHAT IT DOES (ONE LINE)
+-----------------------
+A sales rep clicks "Send Payment Link" on an Opportunity. The customer gets
+a Razorpay link by SMS/email. When they pay, Salesforce updates itself:
+nobody has to check the Razorpay dashboard.
+
+
+FEATURES
+--------
+1. Send Payment Link (Opportunity quick action, LWC)
+   - Amount pre-filled from Opportunity.Amount
+   - Customer name / email / phone pre-filled from the primary Contact Role
+     (all editable)
+   - Description, expiry in days (default 7), Notify by SMS, Notify by email,
+     optional "Allow partial payment"
+   - Sends amount in paise, currency INR, a unique reference_id, notes with
+     the Opportunity Id, and turns on Razorpay's automatic reminders
+   - Friendly errors: amount <= 0, bad phone, bad email, Razorpay's own
+     error text, wrong API keys
+
+2. One active link at a time
+   - While a link is Created / Partially Paid, the action shows that link
+     instead of a new form, with "Copy link" and "Cancel link" buttons
+   - Full history is kept: Payment_Link__c is Master-Detail to Opportunity,
+     so a deal can have many links over time
+
+3. Automatic update when the customer pays (webhook)
+   - Razorpay calls /services/apexrest/razorpay/webhook on a public Site
+   - The HMAC-SHA256 signature is verified (wrong or missing: 401, nothing happens)
+   - Duplicate deliveries (same x-razorpay-event-id) are ignored
+   - Handles: paid, partially_paid, cancelled, expired. Everything else: 200, ignored
+   - REST -> Platform Event (Razorpay_Event__e) -> trigger. The DML runs as
+     Automated Process, so the Site guest user has NO access to Opportunity
+   - On PAID:    link = Paid, Amount Paid, Payment Id, Paid At
+                 Opportunity = Payment Status Paid, Amount Received,
+                 Stage = Closed Won (configurable in Custom Metadata)
+                 completed Task "Payment received INR X via Razorpay" for the owner
+   - On PARTIAL: amounts updated, Payment Status = Partially Paid
+   - On CANCELLED / EXPIRED: link status only
+   - Safety checks: the amount and reference must match our record, otherwise
+     nothing changes and a "data mismatch" Task is raised. A Paid link never
+     goes backwards.
+
+4. Safety net
+   - "Refresh Status" button on the Payment Link record (GET /v1/payment_links/{id})
+   - Nightly scheduled batch re-checks every active link, in case a webhook was missed
+
+5. Security: no hard-coded credentials
+   - API Key Id / Secret: External Credential "Razorpay" (encrypted)
+   - Webhook secret + Stage-on-paid: protected Custom Metadata "Razorpay Config"
+   - Webhook fails closed if no secret is configured
+   - Two permission sets: one for sales users, a minimal one for the site guest
+
+6. Tests
+   - 30 Apex tests, 92-100% coverage per class: callout mocks for create,
+     cancel and fetch (including errors), webhook valid/invalid signature,
+     duplicate, unknown event, paid, partial, expired, cancelled, amount
+     mismatch, blocking a second active link, batch + scheduler
+
+
+====================================================================
+ USE CASE: "Advance payment for a solar installation"
+====================================================================
+
+WHO
+  SunBright Energy (a B2C solar installer in Pune) uses Salesforce for sales.
+  Rep: Priya.  Customer: Mr. Rahul Mehta.
+
+BEFORE (the problem)
+  Priya closes the deal on a call and asks for a 25% advance (INR 50,000).
+  She makes a link in the Razorpay dashboard, pastes it on WhatsApp, and
+  then keeps checking the dashboard for days to see whether Rahul paid. The
+  finance team asks "has Mehta paid?" every morning. Sometimes the Opportunity
+  stays "Negotiation" for a week after the money arrived, so the installation
+  team starts late and the forecast is wrong.
+
+AFTER (with this feature)
+  1. Priya opens "Mehta - 5kW Rooftop" and clicks "Send Payment Link".
+     Amount, name, email and mobile are already filled in from the
+     Opportunity and Rahul's contact. She changes the amount to 50,000,
+     ticks "Notify by SMS" and "Notify by email", and clicks Send.
+  2. Rahul gets an SMS + email: "SunBright Energy has requested INR 50,000"
+     with a rzp.io link. Razorpay sends him reminders on its own.
+  3. That evening Rahul pays by UPI.
+  4. Within seconds Razorpay calls the Salesforce webhook. Salesforce checks
+     the signature and the amount, then:
+       - Payment Link  -> Paid, INR 50,000, pay_XXXX, paid time
+       - Opportunity   -> Payment Status = Paid, Amount Received = 50,000,
+                          Stage = Closed Won
+       - Priya gets a completed Task "Payment received INR 50,000.00 via Razorpay"
+  5. A Closed Won flow or report can now alert the installation team. Finance
+     sees the money in a Salesforce report without opening Razorpay.
+
+  If Rahul's network had dropped the webhook, the nightly job (or Priya
+  clicking "Refresh Status") would still pick up the payment.
+
+WHY IT MATTERS
+  - Faster cash collection: the customer pays in one tap, with auto reminders
+  - No manual reconciliation: Salesforce is the single source of truth
+  - Accurate pipeline: stages move the moment money lands
+  - Audit trail: every link, amount, payment id and time is stored on the deal

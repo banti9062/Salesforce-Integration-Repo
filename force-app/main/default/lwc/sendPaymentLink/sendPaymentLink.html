@@ -1,0 +1,108 @@
+<template>
+    <lightning-quick-action-panel header="Send Payment Link">
+        <div class="slds-is-relative" style="min-height: 6rem">
+            <template lwc:if={isLoading}>
+                <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+            </template>
+            <template lwc:if={isSaving}>
+                <lightning-spinner alternative-text="Working" size="small"></lightning-spinner>
+            </template>
+
+            <template lwc:if={errorMessage}>
+                <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_small" role="alert">
+                    <lightning-icon icon-name="utility:error" size="x-small" variant="inverse" class="slds-m-right_x-small"></lightning-icon>
+                    <h2>{errorMessage}</h2>
+                </div>
+            </template>
+
+            <!-- Active link already exists: block a new one -->
+            <template lwc:if={showActive}>
+                <div class="slds-box slds-theme_shade">
+                    <p class="slds-text-heading_small slds-m-bottom_x-small">
+                        An active payment link already exists for this opportunity.
+                    </p>
+                    <dl class="slds-dl_horizontal">
+                        <dt class="slds-dl_horizontal__label">Link</dt>
+                        <dd class="slds-dl_horizontal__detail">{activeLink.Name}</dd>
+                        <dt class="slds-dl_horizontal__label">Status</dt>
+                        <dd class="slds-dl_horizontal__detail">{activeLink.Status__c}</dd>
+                        <dt class="slds-dl_horizontal__label">Amount</dt>
+                        <dd class="slds-dl_horizontal__detail">
+                            <lightning-formatted-number value={activeLink.Amount__c} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                        </dd>
+                        <dt class="slds-dl_horizontal__label">Paid</dt>
+                        <dd class="slds-dl_horizontal__detail">
+                            <lightning-formatted-number value={activeLink.Amount_Paid__c} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                        </dd>
+                        <dt class="slds-dl_horizontal__label">URL</dt>
+                        <dd class="slds-dl_horizontal__detail">
+                            <lightning-formatted-url value={activeLink.Short_URL__c} target="_blank"></lightning-formatted-url>
+                        </dd>
+                        <dt class="slds-dl_horizontal__label">Expires</dt>
+                        <dd class="slds-dl_horizontal__detail">
+                            <lightning-formatted-date-time value={activeLink.Expires_At__c} year="numeric" month="short" day="2-digit" hour="2-digit" minute="2-digit"></lightning-formatted-date-time>
+                        </dd>
+                    </dl>
+                    <div class="slds-m-top_small">
+                        <lightning-button label="Copy link" icon-name="utility:copy" onclick={handleCopyActive} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Cancel link" variant="destructive-text" icon-name="utility:close" onclick={handleCancelLink} disabled={isSaving}></lightning-button>
+                    </div>
+                </div>
+            </template>
+
+            <!-- Created -->
+            <template lwc:if={showCreated}>
+                <div class="slds-box slds-theme_success">
+                    <p class="slds-text-heading_small">Payment link {createdLink.Name} sent</p>
+                    <p class="slds-m-top_x-small">
+                        <lightning-formatted-url value={createdLink.Short_URL__c} target="_blank"></lightning-formatted-url>
+                    </p>
+                </div>
+                <div class="slds-m-top_small">
+                    <lightning-button label="Copy link" icon-name="utility:copy" onclick={handleCopyCreated}></lightning-button>
+                </div>
+            </template>
+
+            <!-- Form -->
+            <template lwc:if={showForm}>
+                <div class="slds-grid slds-wrap slds-gutters_small">
+                    <div class="slds-col slds-size_1-of-2">
+                        <lightning-input type="number" label="Amount (INR)" data-field="amount" value={form.amount} formatter="currency" step="0.01" min="1" required onchange={handleChange}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2">
+                        <lightning-input type="number" label="Expires in (days)" data-field="expiryDays" value={form.expiryDays} min="1" max="180" step="1" required onchange={handleChange}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1">
+                        <lightning-input label="Customer name" data-field="customerName" value={form.customerName} max-length="100" onchange={handleChange}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2">
+                        <lightning-input type="email" label="Customer email" data-field="customerEmail" value={form.customerEmail} onchange={handleChange}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2">
+                        <lightning-input type="tel" label="Customer phone" data-field="customerPhone" value={form.customerPhone} placeholder="9876543210 or +919876543210" field-level-help="10-digit numbers are treated as Indian (+91)." onchange={handleChange}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1">
+                        <lightning-textarea label="Description" data-field="description" value={form.description} max-length="2048" onchange={handleChange}></lightning-textarea>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3">
+                        <lightning-input type="checkbox" label="Notify by SMS" data-field="notifySms" checked={form.notifySms} onchange={handleChange}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3">
+                        <lightning-input type="checkbox" label="Notify by email" data-field="notifyEmail" checked={form.notifyEmail} onchange={handleChange}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3">
+                        <lightning-input type="checkbox" label="Allow partial payment" data-field="acceptPartial" checked={form.acceptPartial} onchange={handleChange}></lightning-input>
+                    </div>
+                </div>
+            </template>
+            <div class="copy-buffer"></div>
+        </div>
+
+        <div slot="footer">
+            <lightning-button label="Close" onclick={handleClose}></lightning-button>
+            <template lwc:if={showForm}>
+                <lightning-button label="Send Payment Link" variant="brand" class="slds-m-left_x-small" onclick={handleSubmit} disabled={submitDisabled}></lightning-button>
+            </template>
+        </div>
+    </lightning-quick-action-panel>
+</template>

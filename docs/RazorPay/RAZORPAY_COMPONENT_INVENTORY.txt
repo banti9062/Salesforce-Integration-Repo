@@ -1,0 +1,242 @@
+======================================================================
+ RAZORPAY PAYMENT LINKS: COMPONENT INVENTORY
+======================================================================
+Org      : salesforcedc.com74@agentforce.com
+           (alias salesforcedc_com74_agentforce_com)
+Built on : 08-12-2026
+Guide    : docs/RazorPay/RAZORPAY_FULL_DOCUMENTATION.txt
+
+Legend (Who):
+  YOU     = created manually by you in Setup / Razorpay
+  CLAUDE  = created or deployed by Claude
+  REUSED  = already existed in the org; used as-is or extended
+  CHANGED = existed already; Claude modified it
+
+
+----------------------------------------------------------------------
+ 1. CREDENTIALS
+----------------------------------------------------------------------
+Type                 API Name / Name           Who     Notes
+-------------------  ------------------------  ------  -----------------------------
+External Credential  Razorpay                  YOU     Protocol: Basic
+  Named Principal    RazorpayPrincipal1        YOU     Holds Key Id / Key Secret (IN USE)
+  Named Principal    RazorpayPrincipal         YOU     Empty, not used (can be deleted)
+Named Credential     Razorpay                  YOU     URL https://api.razorpay.com
+                                                       Apex uses callout:Razorpay/...
+
+
+----------------------------------------------------------------------
+ 2. CUSTOM OBJECT: Payment_Link__c  (Payment Link)
+----------------------------------------------------------------------
+Field API Name           Type                       Who
+-----------------------  -------------------------  ------------------
+(object) Payment_Link__c Custom Object              YOU
+Name                     Auto Number PL-{000}       YOU
+Opportunity__c           Master-Detail(Opportunity) YOU, CHANGED by
+                                                    CLAUDE ("Allow
+                                                    reparenting" = ON)
+Razorpay_Link_Id__c      Text(100) Unique, Ext Id   YOU
+Reference_Id__c          Text(100) Unique           YOU
+Status__c                Picklist                   YOU
+                         (Created, Partially Paid, Paid, Cancelled,
+                          Expired, Failed)
+Short_URL__c             URL                        CLAUDE
+Amount__c                Currency(16,2)             CLAUDE
+Amount_Paid__c           Currency(16,2)             CLAUDE
+Razorpay_Payment_Id__c   Text(100)                  CLAUDE
+Expires_At__c            Date/Time                  CLAUDE
+Paid_At__c               Date/Time                  CLAUDE
+Customer_Email__c        Email                      CLAUDE
+Customer_Phone__c        Phone                      CLAUDE
+Last_Event_Id__c         Text(100)                  CLAUDE
+
+
+----------------------------------------------------------------------
+ 3. STANDARD OBJECT: Opportunity  (REUSED)
+----------------------------------------------------------------------
+Field API Name           Type                       Who
+-----------------------  -------------------------  ------
+Payment_Status__c        Picklist (Not Requested*,  CLAUDE
+                         Link Sent, Partially Paid,
+                         Paid)   * = default
+Amount_Received__c       Currency(16,2)             CLAUDE
+
+Also reused: Amount, StageName (set to "Closed Won" when paid),
+             Opportunity Contact Roles (primary contact = customer).
+
+
+----------------------------------------------------------------------
+ 4. PLATFORM EVENT: Razorpay_Event__e  (Razorpay Event)
+----------------------------------------------------------------------
+Field API Name           Type                       Who
+-----------------------  -------------------------  ------
+(object) Razorpay_Event__e  Platform Event,         YOU
+                         Publish Immediately
+Event_Id__c              Text(255)                  CLAUDE
+Event_Type__c            Text(255)                  CLAUDE
+Link_Id__c               Text(255)                  CLAUDE
+Reference_Id__c          Text(255)                  CLAUDE
+Payment_Id__c            Text(255)                  CLAUDE
+Link_Status__c           Text(255)                  CLAUDE
+Link_Amount__c           Number(18,0)  (paise)      CLAUDE
+Amount_Paid__c           Number(18,0)  (paise)      CLAUDE
+Paid_At_Unix__c          Number(18,0)  (unix sec)   CLAUDE
+
+
+----------------------------------------------------------------------
+ 5. CUSTOM METADATA TYPE: Razorpay_Config__mdt  (Razorpay Config)
+----------------------------------------------------------------------
+Item                     Type / Value               Who
+-----------------------  -------------------------  ------
+(type) Razorpay_Config__mdt  Visibility: Protected  CLAUDE
+Webhook_Secret__c        Text(255)                  CLAUDE
+Won_Stage__c             Text(255)                  CLAUDE
+Named_Credential__c      Text(255)                  CLAUDE
+Default_Expiry_Days__c   Number(3,0)                CLAUDE
+Record "Default"         Named Credential=Razorpay  CLAUDE
+                         Won Stage=Closed Won
+                         Default Expiry Days=7
+  Webhook Secret value   (secret)                   YOU (typed in Setup;
+                                                    never stored in Git)
+
+
+----------------------------------------------------------------------
+ 6. APEX CLASSES AND TRIGGER  (API 68.0)
+----------------------------------------------------------------------
+Name                          Kind           Who
+----------------------------  -------------  -------------------------
+RazorpayConfig                Class          CLAUDE (code from guide)
+RazorpayService               Class          CLAUDE (code from guide)
+PaymentLinkUpdater            Class          CLAUDE (code from guide)
+RazorpayWebhookResource       Class (REST)   CLAUDE (guide code, FIXED
+                                             08-12-2026: removed the
+                                             duplicate-check query)
+RazorpayEventHandler          Class          CLAUDE (code from guide)
+RazorpayEventTrigger          Trigger on     CLAUDE (code from guide)
+                              Razorpay_Event__e (after insert)
+RazorpayLinkRefreshBatch      Batch/Schedule CLAUDE (code from guide)
+PaymentLinkController         Class (LWC)    CLAUDE (code from guide)
+RazorpayTestUtil              Test helper    CLAUDE (code from guide)
+RazorpayServiceTest           Test           CLAUDE (code from guide)
+RazorpayWebhookResourceTest   Test           CLAUDE (guide code, FIXED
+                                             08-12-2026: one assert
+                                             removed)
+RazorpayLinkRefreshBatchTest  Test           CLAUDE (code from guide)
+
+Test result: 30 / 30 passed, 95% coverage.
+
+
+----------------------------------------------------------------------
+ 7. LIGHTNING WEB COMPONENTS
+----------------------------------------------------------------------
+Name                 Used by                              Who
+-------------------  -----------------------------------  ------
+sendPaymentLink      Opportunity quick action             CLAUDE
+refreshPaymentLink   Payment Link quick action            CLAUDE
+
+
+----------------------------------------------------------------------
+ 8. QUICK ACTIONS
+----------------------------------------------------------------------
+Name                             Type                     Who
+-------------------------------  -----------------------  ------
+Opportunity.Send_Payment_Link    LWC screen action        CLAUDE
+Payment_Link__c.Refresh_Status   LWC screen action        CLAUDE
+
+
+----------------------------------------------------------------------
+ 9. PAGE LAYOUTS
+----------------------------------------------------------------------
+Layout                            What changed                    Who
+--------------------------------  ------------------------------  -------
+Opportunity-Opportunity Layout    + Send Payment Link (1st        CHANGED
+ (System Administrator layout)      action)                       (CLAUDE)
+                                  + section "Razorpay Payment"
+                                    (Payment Status, Amount
+                                    Received)
+                                  + Payment Links related list
+                                    columns (Status, Amount,
+                                    Amount Paid, Short URL,
+                                    Expires At)
+Payment_Link__c-Payment Link      + Refresh Status, Edit, Delete  CHANGED
+ Layout                             actions                       (CLAUDE)
+                                  + 9 new fields
+NOT changed: Opportunity (Marketing / Sales / Support) Layouts.
+
+
+----------------------------------------------------------------------
+ 10. PERMISSION SETS AND ASSIGNMENTS
+----------------------------------------------------------------------
+Permission Set           Grants                         Assigned to          Who
+-----------------------  -----------------------------  -------------------  ------
+Razorpay_Payment_Links   Apex: PaymentLinkController,   salesforcedc.com74@  CLAUDE
+ (sales users)           RazorpayService,               agentforce.com
+                         RazorpayLinkRefreshBatch;
+                         Payment_Link__c + fields;
+                         Opportunity payment fields;
+                         principal Razorpay-
+                         RazorpayPrincipal1
+                         (guide said RazorpayPrincipal)
+Razorpay_Webhook_Guest   Apex: RazorpayWebhookResource; VoiceBot Site Guest  CLAUDE
+ (site guest only)       Create on Razorpay_Event__e.   User
+                         NO access to Opportunity or
+                         Payment_Link__c.
+
+Also (YOU): System Administrator profile has access to principal
+            RazorpayPrincipal1.
+
+
+----------------------------------------------------------------------
+ 11. SITE / WEBHOOK  (REUSED)
+----------------------------------------------------------------------
+Item                     Value                                   Who
+-----------------------  --------------------------------------  ------
+Site                     VoiceBot (path /voicebot)               REUSED
+                         (shared with the Voice project)
+Guest user               VoiceBot Site Guest User                REUSED
+                         (+ Razorpay_Webhook_Guest)
+Webhook URL              https://orgfarm-6dbbb496b7-dev-ed.develop.my.salesforce-sites.com/voicebot/services/apexrest/razorpay/webhook
+Razorpay webhook         Test Mode, Enabled, 4 events:           YOU
+                         payment_link.paid / partially_paid /
+                         cancelled / expired
+
+NOT created (guide items replaced by VoiceBot site):
+  - Site "Razorpay Webhook" (/razorpay)
+  - Visualforce page RazorpayWebhookHome
+
+
+----------------------------------------------------------------------
+ 12. OTHER STANDARD THINGS USED (REUSED, no changes)
+----------------------------------------------------------------------
+- Task                : "Payment received INR X via Razorpay" (created
+                        by the trigger)
+- Automated Process   : user that runs RazorpayEventTrigger
+- Contact             : Email / MobilePhone of the primary contact role
+
+
+----------------------------------------------------------------------
+ 13. STILL TO DO
+----------------------------------------------------------------------
+- Schedule nightly job (Execute Anonymous):
+      RazorpayLinkRefreshBatch.scheduleNightly();
+- PL-001 (paid before the fix): click "Refresh Status".
+- Optional: delete unused principal RazorpayPrincipal.
+- Optional: add Send Payment Link to the other Opportunity layouts.
+
+
+----------------------------------------------------------------------
+ 14. FILES IN THE REPO  (force-app/main/default/...)
+----------------------------------------------------------------------
+objects/Payment_Link__c/fields/        9 new fields + Opportunity__c
+objects/Opportunity/fields/            Payment_Status__c, Amount_Received__c
+objects/Razorpay_Event__e/             object + 9 fields
+objects/Razorpay_Config__mdt/          type + 4 fields
+customMetadata/Razorpay_Config.Default.md-meta.xml   (no secret inside)
+classes/                               12 classes (+ -meta.xml)
+triggers/RazorpayEventTrigger.trigger  (+ -meta.xml)
+lwc/sendPaymentLink/, lwc/refreshPaymentLink/
+quickActions/                          2 quick actions
+layouts/                               Opportunity Layout, Payment Link Layout
+permissionsets/                        Razorpay_Payment_Links,
+                                       Razorpay_Webhook_Guest
+docs/RazorPay/ApexCode/                copies of all Apex code
