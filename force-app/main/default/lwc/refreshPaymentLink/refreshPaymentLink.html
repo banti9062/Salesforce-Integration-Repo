@@ -1,0 +1,33 @@
+<template>
+    <lightning-quick-action-panel header="Refresh Status from Razorpay">
+        <div class="slds-is-relative" style="min-height: 4rem">
+            <template lwc:if={isLoading}>
+                <lightning-spinner alternative-text="Checking Razorpay" size="small"></lightning-spinner>
+            </template>
+            <template lwc:if={errorMessage}>
+                <div class="slds-notify slds-notify_alert slds-alert_error" role="alert">
+                    <h2>{errorMessage}</h2>
+                </div>
+            </template>
+            <template lwc:if={link}>
+                <dl class="slds-dl_horizontal">
+                    <dt class="slds-dl_horizontal__label">Status</dt>
+                    <dd class="slds-dl_horizontal__detail"><strong>{link.Status__c}</strong></dd>
+                    <dt class="slds-dl_horizontal__label">Amount</dt>
+                    <dd class="slds-dl_horizontal__detail">
+                        <lightning-formatted-number value={link.Amount__c} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                    </dd>
+                    <dt class="slds-dl_horizontal__label">Paid</dt>
+                    <dd class="slds-dl_horizontal__detail">
+                        <lightning-formatted-number value={link.Amount_Paid__c} format-style="currency" currency-code="INR"></lightning-formatted-number>
+                    </dd>
+                    <dt class="slds-dl_horizontal__label">Payment Id</dt>
+                    <dd class="slds-dl_horizontal__detail">{link.Razorpay_Payment_Id__c}</dd>
+                </dl>
+            </template>
+        </div>
+        <div slot="footer">
+            <lightning-button label="Close" onclick={handleClose}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

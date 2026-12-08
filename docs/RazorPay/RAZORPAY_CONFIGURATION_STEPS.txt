@@ -1,0 +1,241 @@
+======================================================================
+ RAZORPAY + SALESFORCE: STEP-BY-STEP CONFIGURATION GUIDE (TEST MODE)
+======================================================================
+
+Org: AIMDek (<your-username>)
+
+Everything on the Salesforce side is already deployed. You only need to:
+  PART A: get the Razorpay test API keys
+  PART B: put the keys in Salesforce (External Credential)
+  PART C: create the webhook in Razorpay
+  PART D: put the webhook secret in Salesforce (Custom Metadata)
+  PART E: schedule the nightly safety net
+  PART F: do a test payment
+
+IMPORTANT: Never put keys or secrets in Apex code, Custom Labels, chat
+messages or Git. They live only in the two places described below.
+
+
+----------------------------------------------------------------------
+ HOW THE PIECES FIT TOGETHER
+----------------------------------------------------------------------
+
+  Sales user -> "Send Payment Link" (Opportunity)
+       |
+       |  Apex callout  "callout:Razorpay/v1/payment_links"
+       v
+  Named Credential "Razorpay"  ->  https://api.razorpay.com
+       uses External Credential "Razorpay"
+            -> header: Authorization: Basic base64(KeyId:KeySecret)
+       |
+       v
+  Razorpay creates the link and sends it to the customer by SMS / email
+       |
+       |  customer pays
+       v
+  Razorpay POSTs the webhook to:
+  https://<your-site-domain>/razorpay/services/apexrest/razorpay/webhook
+       |
+       v
+  Site "Razorpay Webhook" (guest user, minimal access)
+    -> RazorpayWebhookResource: checks the signature with the Webhook Secret
+       (Custom Metadata), publishes Razorpay_Event__e
+       |
+       v
+  RazorpayEventTrigger (runs as Automated Process)
+    -> skips duplicate events, updates Payment_Link__c + Opportunity,
+       creates the Task
+
+
+----------------------------------------------------------------------
+ PART A: CREATE RAZORPAY TEST API KEYS
+----------------------------------------------------------------------
+A1. Go to https://dashboard.razorpay.com and sign up or log in.
+    (KYC is NOT needed for Test Mode.)
+A2. At the top of the dashboard, switch the toggle to "Test Mode".
+    Everything below must be done in Test Mode.
+A3. Open: Account & Settings -> API Keys
+    (on some dashboards: Settings -> API Keys, or Developers -> API Keys)
+A4. Click "Generate Test Key" (or "Regenerate Test Key").
+A5. A popup shows:
+       Key Id     : rzp_test_XXXXXXXXXXXXXX
+       Key Secret : XXXXXXXXXXXXXXXXXXXXXXXX
+    Copy BOTH now. The Key Secret is shown only once; if you lose it,
+    regenerate.
+
+What these are: Razorpay's API uses HTTP Basic auth.
+  username = Key Id, password = Key Secret.
+Salesforce builds that header for us (Part B).
+
+
+----------------------------------------------------------------------
+ PART B: PUT THE API KEYS IN SALESFORCE (External Credential)
+----------------------------------------------------------------------
+B1. Setup -> Quick Find: "Named Credentials".
+B2. Click the "External Credentials" tab -> click "Razorpay".
+    (Authentication Protocol = Custom. It already has a custom header:
+     Authorization = 'Basic ' & BASE64ENCODE(BLOB(KeyId & ':' & KeySecret)) )
+B3. In the "Principals" section you will see "RazorpayPrincipal".
+    Click the dropdown arrow on its row -> "Edit".
+B4. Under "Authentication Parameters" click "Add" twice and enter:
+       Name: KeyId       Value: rzp_test_XXXXXXXXXXXXXX   (your Key Id)
+       Name: KeySecret   Value: XXXXXXXXXXXXXXXXXXXXXXXX  (your Key Secret)
+    The names are case-sensitive and must be exactly KeyId and KeySecret.
+B5. Save.
+B6. (Already done for you.) Whoever sends links needs the permission set
+    "Razorpay Payment Links", which grants access to this principal.
+    To add another user:
+       Setup -> Users -> <user> -> Permission Set Assignments ->
+       Edit Assignments -> add "Razorpay Payment Links"
+    or CLI:
+       sf org assign permset -o AIMDek -n Razorpay_Payment_Links -b <username>
+
+Check: open any Opportunity -> Send Payment Link -> send a small amount
+(e.g. 10). If you get "Razorpay rejected the API keys", redo B4.
+
+
+----------------------------------------------------------------------
+ PART C: CREATE THE WEBHOOK IN RAZORPAY
+----------------------------------------------------------------------
+The Salesforce side is ready. A new public Site was created only for this:
+   Site name : Razorpay Webhook   (Setup -> Sites)
+   Path      : /razorpay
+   Guest user: "Razorpay Webhook Site Guest User" with permission set
+               "Razorpay Webhook Guest" (webhook class + publish the event only)
+
+C1. Razorpay Dashboard (Test Mode) -> Account & Settings -> Webhooks
+    (or Settings -> Webhooks) -> "+ Add New Webhook".
+C2. Webhook URL (copy exactly):
+    https://<your-site-domain>/razorpay/services/apexrest/razorpay/webhook
+C3. Secret: type a long random string you make up, e.g. 32+ characters
+    of letters and numbers. Keep it; you need it in Part D.
+C4. Alert Email: optional (Razorpay emails you if deliveries fail).
+C5. Active Events: tick ONLY these four (under "Payment Link"):
+       [x] payment_link.paid
+       [x] payment_link.partially_paid
+       [x] payment_link.cancelled
+       [x] payment_link.expired
+C6. Click "Create Webhook".
+
+
+----------------------------------------------------------------------
+ PART D: PUT THE WEBHOOK SECRET IN SALESFORCE (Custom Metadata)
+----------------------------------------------------------------------
+D1. Setup -> Quick Find: "Custom Metadata Types".
+D2. Next to "Razorpay Config" click "Manage Records".
+D3. Click "Edit" next to "Default".
+D4. Webhook Secret = exactly the same string you typed in C3.
+    Stage On Paid  = Closed Won (already set; clear it if you do NOT want
+                     the stage to change when paid)
+    Default Expiry Days = 7 (change if you like)
+D5. Save.
+
+Why: Razorpay signs every webhook with HMAC-SHA256(raw body, secret).
+Salesforce recomputes it with the same secret. Until this field is filled
+in, or if it differs from Razorpay's, every webhook gets 401 and nothing
+changes. That is on purpose.
+
+Note: the "Default" record is left out of manifest/razorpay-package.xml,
+so redeploying the code will not wipe your secret.
+
+
+----------------------------------------------------------------------
+ PART E: SCHEDULE THE NIGHTLY SAFETY NET (one time)
+----------------------------------------------------------------------
+E1. Developer Console -> Debug -> Open Execute Anonymous Window
+E2. Run:
+       RazorpayLinkRefreshBatch.scheduleNightly();
+E3. Check under Setup -> Scheduled Jobs: "Razorpay Payment Link Refresh (nightly)"
+    runs at 02:00 and re-checks every active link with Razorpay.
+
+
+----------------------------------------------------------------------
+ PART F: TEST PAYMENT WALKTHROUGH
+----------------------------------------------------------------------
+F1. Open an Opportunity with an Amount. Add a Contact Role (mark it Primary)
+    for a contact that has an Email and a Mobile number. Use your own
+    email/phone so you receive the SMS/email.
+F2. Click "Send Payment Link" (in the action bar or its ▼ overflow).
+F3. Check the pre-filled values -> click "Send Payment Link".
+       -> a Payment Link record (PL-0001) with status Created
+       -> Opportunity "Payment Status" = Link Sent
+       -> you receive the email / SMS from Razorpay (Test Mode)
+F4. Click "Send Payment Link" again: it shows the active link with
+    "Copy link" / "Cancel link" instead of creating another. That is the block.
+F5. Open the rzp.io link and pay with test details:
+       Card: 4111 1111 1111 1111, any future expiry, any CVV, any name.
+             On the bank simulator page click "Success".
+       UPI : success@razorpay
+       (Latest list: https://razorpay.com/docs/payments/payments/test-card-details/)
+F6. Wait a few seconds and refresh the Opportunity:
+       Payment Link   : Status Paid, Amount Paid, Razorpay Payment Id, Paid At
+       Opportunity    : Payment Status Paid, Amount Received, Stage Closed Won
+       Activity       : completed Task "Payment received INR X via Razorpay"
+F7. Also check: Razorpay Dashboard -> Webhooks -> your webhook -> the
+    delivery shows response 200.
+
+Other tests:
+  - Partial: tick "Allow partial payment" when sending and pay less ->
+    Partially Paid.
+  - Cancel : "Send Payment Link" -> "Cancel link" -> link Cancelled.
+  - Missed webhook: on a Payment Link record click "Refresh Status".
+
+
+----------------------------------------------------------------------
+ TROUBLESHOOTING
+----------------------------------------------------------------------
+"Razorpay rejected the API keys"
+    -> Part B: wrong KeyId/KeySecret, or a live key used in Test Mode.
+"Could not reach Razorpay" / "couldn't access the credential"
+    -> the user lacks the "Razorpay Payment Links" permission set.
+Webhook delivery shows 401 in Razorpay
+    -> the secret in Part D differs from Part C (watch for spaces).
+Webhook delivery shows 500 "Access to entity 'Payment_Link__c' denied"
+    -> the webhook class queries Payment_Link__c as the Site guest user.
+       Fixed 08-12-2026: the duplicate check was removed from
+       RazorpayWebhookResource (the trigger already skips duplicates).
+       Redeploy the current RazorpayWebhookResource.cls.
+Webhook shows 200 but Salesforce did not change
+    -> Setup -> Debug Logs: add a trace for "Automated Process", or click
+       Refresh Status. If a "data mismatch" Task was created, the
+       amount/reference in Razorpay did not match the record.
+Stage not changed to Closed Won
+    -> a validation rule blocked it. The payment fields are still saved.
+
+Quick endpoint check from any terminal (should print 401 invalid_signature):
+    curl -i -X POST -H "Content-Type: application/json" -d "{}" https://<your-site-domain>/razorpay/services/apexrest/razorpay/webhook
+
+
+----------------------------------------------------------------------
+ RAZORPAY API CALLS USED (for reference)
+----------------------------------------------------------------------
+POST /v1/payment_links               create (amount in paise, INR,
+                                     reference_id, customer, notify,
+                                     expire_by, notes.opportunity_id,
+                                     reminder_enable)
+POST /v1/payment_links/{id}/cancel   cancel
+GET  /v1/payment_links/{id}          fetch status (Refresh / nightly)
+Auth: Basic (Key Id : Key Secret), via Named Credential "Razorpay".
+Docs: https://razorpay.com/docs/api/payments/payment-links/
+
+----------------------------------------------------------------------
+ RAZORPAY ASKS FOR "SERVER IP" (API key IP whitelisting)
+----------------------------------------------------------------------
+Salesforce has no single server IP. Callouts leave from Salesforce's IP
+ranges for the org's instance. This org is on IND134 (Hyperforce India, AWS).
+
+Whitelist these ranges (source: https://ip-ranges.salesforce.com/ip-ranges.json,
+list dated 2026-11-17):
+    141.163.204.0/23   (ap-south-1, Mumbai: primary)
+    141.163.207.0/24   (ap-south-1, Mumbai: primary)
+    141.163.216.0/24   (ap-south-2, Hyderabad: disaster recovery)
+    141.163.203.0/24   (ap-south-2, Hyderabad: disaster recovery)
+
+Notes:
+ - If Razorpay accepts only single IPs (no "/23" ranges), skip whitelisting
+   in Test Mode if it lets you. Otherwise ask Razorpay support to accept
+   CIDR ranges.
+ - Salesforce can change these ranges. Re-check the JSON link above before
+   going live.
+ - This applies ONLY to Salesforce -> Razorpay API calls (create / cancel /
+   refresh). The webhook (Razorpay -> Salesforce) needs no IP setting.

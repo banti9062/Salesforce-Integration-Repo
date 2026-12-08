@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Short_URL__c</fullName>
+    <label>Short URL</label>
+    <description>The rzp.io link the customer opens.</description>
+    <required>false</required>
+    <type>Url</type>
+</CustomField>
