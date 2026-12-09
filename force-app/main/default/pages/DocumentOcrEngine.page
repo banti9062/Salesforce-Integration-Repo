@@ -1,0 +1,25 @@
+<!--
+    DocumentOcrEngine: hidden helper page for the LWC "documentOcrExtractor".
+    It loads the free OCR libraries (Tesseract.js, PDF.js, mammoth.js) from static resources
+    and turns a file into text in the user's browser. See staticresources/OcrEngine/ocrEngine.js.
+    No controller, no data access: it only receives file bytes from the LWC and returns text.
+-->
+<apex:page showHeader="false" sidebar="false" standardStylesheets="false" applyHtmlTag="false" applyBodyTag="false" docType="html-5.0" cache="false">
+    <html lang="en">
+        <head>
+            <meta charset="utf-8" />
+            <title>Document OCR Engine</title>
+        </head>
+        <body>
+            <div id="ocr-config"
+                data-tess-worker="{!URLFOR($Resource.OcrTesseract, 'worker.min.js')}"
+                data-tess-core="{!URLFOR($Resource.OcrTesseract, 'tesseract-core-simd-lstm.wasm.js')}"
+                data-tess-lang="{!URLFOR($Resource.OcrTesseractEng)}"
+                data-pdf-lib="{!URLFOR($Resource.OcrPdfJs, 'pdf.min.js')}"
+                data-pdf-worker="{!URLFOR($Resource.OcrPdfJs, 'pdf.worker.min.js')}"></div>
+            <script src="{!URLFOR($Resource.OcrTesseract, 'tesseract.min.js')}"></script>
+            <script src="{!URLFOR($Resource.OcrMammoth, 'mammoth.browser.min.js')}"></script>
+            <script src="{!URLFOR($Resource.OcrEngine, 'ocrEngine.js')}"></script>
+        </body>
+    </html>
+</apex:page>

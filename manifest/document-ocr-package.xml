@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Document OCR (Aadhaar / PAN / Resume -> JSON) - every component of the feature.
+    Deploy to another org:
+      sf project deploy start -o <target-org-alias> -x manifest/document-ocr-package.xml -l RunSpecifiedTests -t DocumentOcrControllerTest
+    Full list with explanations: docs/Document OCR/Document OCR - Component List.txt
+-->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>AadhaarTextParser</members>
+        <members>DocumentOcrController</members>
+        <members>DocumentOcrControllerTest</members>
+        <members>DocumentTextParser</members>
+        <members>OcrTextUtils</members>
+        <members>PanTextParser</members>
+        <members>ResumeTextParser</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>DocumentOcrEngine</members>
+        <name>ApexPage</name>
+    </types>
+    <types>
+        <members>Contact.Extracted_Document_JSON__c</members>
+        <members>Lead.Extracted_Document_JSON__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>documentOcrExtractor</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>Document_OCR_User</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>OcrEngine</members>
+        <members>OcrMammoth</members>
+        <members>OcrPdfJs</members>
+        <members>OcrTesseract</members>
+        <members>OcrTesseractEng</members>
+        <name>StaticResource</name>
+    </types>
+    <version>65.0</version>
+</Package>

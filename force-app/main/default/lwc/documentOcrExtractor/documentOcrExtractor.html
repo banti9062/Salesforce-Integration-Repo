@@ -1,0 +1,93 @@
+<template>
+    <lightning-card title={cardTitle} icon-name="standard:document">
+        <div class="slds-p-horizontal_medium">
+            <!-- Step 1: document type (required) -->
+            <lightning-combobox
+                name="documentType"
+                label="Document Type"
+                placeholder="Select document type"
+                options={typeOptions}
+                value={documentType}
+                onchange={handleTypeChange}
+                disabled={busy}
+                required
+            ></lightning-combobox>
+
+            <!-- Step 2: file (enabled after a type is chosen) -->
+            <div class="slds-m-top_small">
+                <lightning-input
+                    data-id="file"
+                    type="file"
+                    label="Upload Document"
+                    accept={acceptAttr}
+                    disabled={fileDisabled}
+                    onchange={handleFileChange}
+                ></lightning-input>
+                <p class="slds-text-body_small slds-text-color_weak">{fileHelp}</p>
+                <template lwc:if={fileName}>
+                    <p class="slds-text-body_small slds-m-top_xx-small">File: <strong>{fileName}</strong></p>
+                </template>
+            </div>
+
+            <!-- Password for protected PDFs (e-Aadhaar) -->
+            <template lwc:if={needPassword}>
+                <div class="slds-m-top_small slds-grid slds-grid_vertical-align-end slds-gutters_x-small">
+                    <div class="slds-col slds-grow">
+                        <lightning-input type="password" label="PDF Password" value={pdfPassword} onchange={handlePasswordChange}></lightning-input>
+                    </div>
+                    <div class="slds-col slds-grow-none">
+                        <lightning-button label="Unlock" variant="brand" onclick={handleUnlock}></lightning-button>
+                    </div>
+                </div>
+            </template>
+
+            <!-- Progress -->
+            <template lwc:if={busy}>
+                <div class="spinner-box slds-m-top_medium">
+                    <lightning-spinner alternative-text="Extracting" size="small"></lightning-spinner>
+                </div>
+                <p class="slds-text-align_center slds-text-body_small">{progressMessage}</p>
+                <lightning-progress-bar value={progressPct} size="small"></lightning-progress-bar>
+            </template>
+
+            <!-- Errors -->
+            <template lwc:if={errorMessage}>
+                <div class="slds-box slds-theme_shade slds-m-top_small error-box" role="alert">
+                    <p class="slds-text-color_error">{errorMessage}</p>
+                    <template lwc:if={canRetry}>
+                        <lightning-button class="slds-m-top_x-small" label="Try again" icon-name="utility:refresh" onclick={handleRetry}></lightning-button>
+                    </template>
+                </div>
+            </template>
+
+            <!-- Result -->
+            <template lwc:if={hasResult}>
+                <p class="slds-text-body_small slds-text-color_weak slds-m-top_medium">{resultInfo}</p>
+                <template lwc:if={hasWarnings}>
+                    <div class="slds-box slds-m-top_x-small warning-box">
+                        <p class="slds-text-title_bold">Please check:</p>
+                        <ul class="slds-list_dotted">
+                            <template for:each={warnings} for:item="w">
+                                <li key={w.key}>{w.text}</li>
+                            </template>
+                        </ul>
+                    </div>
+                </template>
+                <label class="slds-form-element__label slds-m-top_small" for="json">Extracted JSON (you can correct values before saving)</label>
+                <textarea id="json" class="slds-textarea json-box" oninput={handleJsonEdit} value={jsonText}></textarea>
+                <div class="slds-m-top_small slds-button-group-row">
+                    <lightning-button variant="brand" label={saveLabel} icon-name="utility:save" onclick={handleSave} disabled={saveDisabled}></lightning-button>
+                    <lightning-button label="Copy JSON" icon-name="utility:copy" onclick={handleCopy} class="slds-m-left_x-small"></lightning-button>
+                    <lightning-button label={rawTextLabel} onclick={toggleRawText} class="slds-m-left_x-small"></lightning-button>
+                    <lightning-button label="Start over" variant="base" onclick={handleStartOver} class="slds-m-left_x-small"></lightning-button>
+                </div>
+                <template lwc:if={showRawText}>
+                    <pre class="raw-text slds-m-top_small">{rawText}</pre>
+                </template>
+            </template>
+        </div>
+
+        <!-- Hidden OCR engine (Visualforce page with Tesseract.js / PDF.js / mammoth.js) -->
+        <iframe class="engine-frame" src={engineUrl} title="Document OCR engine" tabindex="-1" aria-hidden="true"></iframe>
+    </lightning-card>
+</template>

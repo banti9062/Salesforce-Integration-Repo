@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>DocumentOcrController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>Use the Document OCR component: upload Aadhaar / PAN / Resume, extract JSON with the free in-browser OCR, save it to the record.</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Contact.Extracted_Document_JSON__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Lead.Extracted_Document_JSON__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Document OCR User</label>
+    <pageAccesses>
+        <apexPage>DocumentOcrEngine</apexPage>
+        <enabled>true</enabled>
+    </pageAccesses>
+</PermissionSet>

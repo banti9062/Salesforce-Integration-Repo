@@ -35,6 +35,17 @@ Call +1 737 250 8034; the Agentforce agent creates, finds and updates Leads, Con
 - **Outside the repo (set up in the org / Twilio):** External Client App "Voice Phone Agent", Twilio trial number and inbound webhook
 - **Guide:** `docs/Voice CRM Agent (Phone Calls) - Step-by-Step Build Guide.pdf`
 
+## 4. Document OCR: Aadhaar / PAN / Resume to JSON (09-12-2026)
+Free, in-browser OCR (Tesseract.js + PDF.js + mammoth.js in a hidden Visualforce iframe). Apex parses the text into JSON and saves it to a Long Text Area field. No API key, no callout; the file never leaves the browser.
+
+- **LWC:** documentOcrExtractor (record page)
+- **Visualforce page:** DocumentOcrEngine
+- **Static resources:** OcrEngine, OcrTesseract, OcrTesseractEng, OcrPdfJs, OcrMammoth
+- **Apex classes:** DocumentOcrController, DocumentTextParser, AadhaarTextParser, PanTextParser, ResumeTextParser, OcrTextUtils (test: DocumentOcrControllerTest)
+- **Fields:** Contact.Extracted_Document_JSON__c, Lead.Extracted_Document_JSON__c
+- **Permission set:** Document_OCR_User
+- **Guide:** `docs/Document OCR/Document OCR - How It Works.md`
+
 ## How each integration authenticates (why only LinkedIn has an Auth Provider)
 Rule: **Auth Provider** = a person must log in once in a browser (OAuth user login). **External + Named Credential** = Salesforce's encrypted store for calls Salesforce *makes*. **Inbound webhooks** (others calling our Site) cannot use credentials; Apex checks a secret itself.
 

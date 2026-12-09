@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Extracted_Document_JSON__c</fullName>
+    <description>JSON extracted by the Document OCR (Gemini) component from an Aadhaar Card, PAN Card or Resume.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Filled by the Document OCR component. Upload a document there instead of editing by hand.</inlineHelpText>
+    <label>Extracted Document JSON</label>
+    <length>131072</length>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>15</visibleLines>
+</CustomField>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ApexPage xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>65.0</apiVersion>
+    <availableInTouch>false</availableInTouch>
+    <confirmationTokenRequired>false</confirmationTokenRequired>
+    <description>Hidden OCR engine (Tesseract.js + PDF.js + mammoth.js) used by the documentOcrExtractor LWC.</description>
+    <label>DocumentOcrEngine</label>
+</ApexPage>

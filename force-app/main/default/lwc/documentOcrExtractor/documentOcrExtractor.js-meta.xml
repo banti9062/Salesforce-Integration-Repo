@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>65.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Document OCR (Aadhaar / PAN / Resume)</masterLabel>
+    <description>Free in-browser OCR (Tesseract.js + PDF.js): extracts Aadhaar, PAN or Resume details as JSON and saves them to a Long Text Area field.</description>
+    <targets>
+        <target>lightning__RecordPage</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightning__RecordPage">
+            <property name="cardTitle" type="String" label="Card Title" default="Document OCR" />
+            <property name="targetFieldApiName" type="String" label="Target Field API Name" description="Long Text Area field that receives the JSON." default="Extracted_Document_JSON__c" />
+            <property name="autoSave" type="Boolean" label="Save automatically after extraction" default="false" />
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

@@ -1,0 +1,172 @@
+DOCUMENT OCR (AADHAAR / PAN / RESUME -> JSON) - COMPLETE COMPONENT LIST
+=======================================================================
+Built: 09-12-2026   Source org: salesforcedc_com74_agentforce_com (Techwize Mangalam Developer Edition)
+Cost: 100% free. No API key, no Named Credential, no Remote Site Setting, no callout.
+All paths below are relative to the project folder:
+  D:\Project\Salesforce Setup\salesforcedc.com74@agentforce.com
+How it works (step by step): docs\Document OCR\Document OCR - How It Works.md
+Deploy manifest (all metadata below): manifest\document-ocr-package.xml
+
+
+-----------------------------------------------------------------------
+A. NEW COMPONENTS I CREATED (Salesforce metadata, 25 items in 7 types)
+-----------------------------------------------------------------------
+
+A1. LIGHTNING WEB COMPONENT (1)
+  documentOcrExtractor                 force-app\main\default\lwc\documentOcrExtractor\
+     documentOcrExtractor.html         UI: Document Type combobox, file input, password box,
+                                       spinner + progress bar, errors, warnings, JSON editor,
+                                       Save / Copy / Show text / Start over buttons, hidden iframe
+     documentOcrExtractor.js           Validation (type, 4 MB, file signature), talks to the
+                                       VF engine with postMessage, calls Apex, toasts, save
+     documentOcrExtractor.css          Styles (JSON box, warning/error boxes, hidden iframe)
+     documentOcrExtractor.js-meta.xml  Target: Lightning Record Page. Properties shown in
+                                       App Builder: Card Title, Target Field API Name
+                                       (default Extracted_Document_JSON__c), Save automatically
+     Label in App Builder: "Document OCR (Aadhaar / PAN / Resume)"
+     Uses @api recordId, objectApiName (filled by the record page automatically)
+
+A2. VISUALFORCE PAGE (1)
+  DocumentOcrEngine                    force-app\main\default\pages\DocumentOcrEngine.page (+ -meta.xml)
+                                       Hidden helper page inside the LWC's iframe. No controller,
+                                       no data access. Loads the 5 static resources below.
+
+A3. STATIC RESOURCES (5)  - all "application/zip", cache Private
+  OcrEngine        force-app\main\default\staticresources\OcrEngine\ocrEngine.js
+                   My own script: PDF -> text (PDF.js), image -> text (Tesseract),
+                   DOCX -> text (mammoth), message protocol with the LWC.  (~13 KB)
+  OcrTesseract     staticresources\OcrTesseract\
+                   tesseract.min.js, worker.min.js           Tesseract.js 7.0.0  (Apache-2.0)
+                   tesseract-core-simd-lstm.wasm.js          tesseract.js-core 7.0.0 (WebAssembly OCR engine)
+                   LICENSE                                   (zip ~1.5 MB)
+  OcrTesseractEng  staticresources\OcrTesseractEng\eng.traineddata.gz
+                   English OCR model, "4.0.0_best_int" from npm @tesseract.js-data/eng 1.0.0
+                   (zip ~2.9 MB)
+  OcrPdfJs         staticresources\OcrPdfJs\
+                   pdf.min.js, pdf.worker.min.js   PDF.js (pdfjs-dist) 6.5.438 (Apache-2.0)
+                                                   NOTE: renamed from .mjs to .js so Salesforce
+                                                   serves them with a JavaScript content type
+                   cmaps\            character maps (needed for Indian-language/CID fonts)
+                   standard_fonts\   fonts for drawing scanned PDF pages
+                   wasm\             openjpeg.wasm, jbig2.wasm, qcms_bg.wasm (+ licenses)
+                   LICENSE                                   (zip ~2.2 MB)
+  OcrMammoth       staticresources\OcrMammoth\mammoth.browser.min.js, LICENSE
+                   mammoth.js 1.13.1 (BSD-2-Clause)          (zip ~0.1 MB)
+  (Each zip must stay under Salesforce's 5 MB static-resource limit.)
+
+A4. APEX CLASSES (7)  - API version 65.0, all "with sharing"
+  DocumentOcrController       @AuraEnabled parseDocumentText(documentType, text, method, confidence)
+                              @AuraEnabled saveToRecord(recordId, fieldApiName, jsonText) - USER mode update
+  DocumentTextParser          Entry point: validate, normalize, choose parser, checks, build JSON.
+                              Header comment = full step-by-step process.
+  AadhaarTextParser           Aadhaar rules (number + Verhoeff checksum, VID, DOB, gender, name,
+                              care-of, address, pincode, other details)
+  PanTextParser               PAN rules (PAN pattern + OCR repair, holder type, name, father, DOB)
+  ResumeTextParser            Resume rules (contact details, section headings, jobs, education,
+                              certifications, projects, skills, languages, other details)
+  OcrTextUtils                Shared helpers: ordered JSON writer, text cleanup, dates,
+                              name check, OCR digit/letter fixes, Verhoeff checksum
+  DocumentOcrControllerTest   Test class: 10 tests, dummy data only
+                              (needs permission set Document_OCR_User to exist - it assigns it)
+
+A5. CUSTOM FIELDS (2)
+  Contact.Extracted_Document_JSON__c   Long Text Area(131072), 15 visible lines
+  Lead.Extracted_Document_JSON__c      Long Text Area(131072), 15 visible lines
+                                       force-app\main\default\objects\Contact|Lead\fields\
+  (Want it on another object? Create a Long Text Area field there and set
+   "Target Field API Name" in App Builder. No code change needed.)
+
+A6. PERMISSION SET (1)
+  Document_OCR_User  (label "Document OCR User")
+                     force-app\main\default\permissionsets\Document_OCR_User.permissionset-meta.xml
+     - Apex class access: DocumentOcrController
+     - Visualforce page access: DocumentOcrEngine
+     - Field read + edit: Contact.Extracted_Document_JSON__c, Lead.Extracted_Document_JSON__c
+
+A7. DEPLOY MANIFEST (project file)
+  manifest\document-ocr-package.xml    lists every metadata component above
+
+
+-----------------------------------------------------------------------
+B. EXISTING THINGS I USED (not created, not changed)
+-----------------------------------------------------------------------
+  Standard objects        Contact, Lead (only one new field added to each)
+  LWC base components     lightning-card, lightning-combobox, lightning-input (file / password),
+                          lightning-button, lightning-spinner, lightning-progress-bar
+  LWC modules             lightning/platformShowToastEvent (toasts)
+                          lightning/uiRecordApi -> notifyRecordUpdateAvailable (refresh page)
+  Apex platform features  Pattern/Matcher (regex), JSONGenerator, Schema describe,
+                          Database.update(..., AccessLevel.USER_MODE)
+  Browser features        Web Workers, WebAssembly, canvas, postMessage, IndexedDB
+                          (Tesseract caches the OCR model in the browser after first use)
+  Org settings            Nothing changed. Default session / clickjack settings allow the
+                          Lightning page to show the Visualforce iframe.
+
+
+-----------------------------------------------------------------------
+C. EXISTING FILES I EDITED
+-----------------------------------------------------------------------
+  PROJECT_NOTES.md        Added section "4. Document OCR" with the component list.
+  (No existing Apex, LWC, object, permission set or other metadata was modified.)
+
+
+-----------------------------------------------------------------------
+D. DOCUMENTS I CREATED
+-----------------------------------------------------------------------
+  docs\Document OCR\Document OCR - How It Works.md     Step-by-step process + setup + limits
+  docs\Document OCR\Document OCR - Component List.txt  This file
+
+
+-----------------------------------------------------------------------
+E. ORG-ONLY STEPS (not metadata: repeat by hand in every org)
+-----------------------------------------------------------------------
+  1. Assign permission set "Document OCR User" to each user who will use the component.
+     (Done in the source org for salesforcedc.com74@agentforce.com.)
+     CLI: sf org assign permset -n Document_OCR_User -o <org-alias>
+  2. Put the component on the record page:
+     open a Contact (or Lead) > gear icon > Edit Page > drag
+     "Document OCR (Aadhaar / PAN / Resume)" onto the page > Save > Activate.
+     (NOT done yet in the source org.)
+     Optional: set Card Title / Target Field API Name / Save automatically.
+
+
+-----------------------------------------------------------------------
+F. HOW TO MOVE THIS TO ANOTHER ORG
+-----------------------------------------------------------------------
+  1. Log in to the target org:
+       sf org login web -a <target-org-alias>
+  2. Check first, without changing anything (validation only):
+       sf project deploy start -o <target-org-alias> -x manifest/document-ocr-package.xml --dry-run -l RunSpecifiedTests -t DocumentOcrControllerTest
+  3. Deploy for real:
+       sf project deploy start -o <target-org-alias> -x manifest/document-ocr-package.xml -l RunSpecifiedTests -t DocumentOcrControllerTest
+  4. Do the org-only steps in section E.
+  Notes:
+   - Deploy with the manifest only. Do NOT deploy all of force-app (other integrations in
+     this project hold secrets/placeholders and will fail).
+   - The test class needs Contact.Extracted_Document_JSON__c and the permission set, so
+     deploy everything together (the manifest does that).
+   - If the target org does not use Lead or Contact, remove that field from the manifest
+     AND from the permission set file, and change the test to an object that exists.
+   - Nothing to configure afterwards: no keys, no Named Credentials, no Remote Site Settings.
+
+
+-----------------------------------------------------------------------
+G. THINGS I TRIED AND REMOVED (never deployed, not in the project)
+-----------------------------------------------------------------------
+  First design used Google Gemini (paid/limited API key). Removed when you asked for a
+  fully free solution: Custom Metadata Type Document_AI_Config__mdt + record Default,
+  External Credential "Gemini", Named Credential "Gemini_API", Apex DocumentAiConfig,
+  DocumentSchemas, DocxTextExtractor. None of them exist in the org or in the project.
+
+
+-----------------------------------------------------------------------
+H. LIBRARY SOURCES (to update a library later)
+-----------------------------------------------------------------------
+  npm pack tesseract.js@7.0.0             -> dist/tesseract.min.js, dist/worker.min.js
+  npm pack tesseract.js-core@7.0.0        -> tesseract-core-simd-lstm.wasm.js
+  npm pack @tesseract.js-data/eng@1.0.0   -> 4.0.0_best_int/eng.traineddata.gz
+  npm pack pdfjs-dist@6.5.438             -> build/pdf.min.mjs, build/pdf.worker.min.mjs
+                                             (rename to .js), cmaps/, standard_fonts/, wasm/
+  npm pack mammoth@1.13.1                 -> mammoth.browser.min.js
+  After replacing files, redeploy only that static resource, e.g.:
+       sf project deploy start -o <org-alias> -m StaticResource:OcrPdfJs

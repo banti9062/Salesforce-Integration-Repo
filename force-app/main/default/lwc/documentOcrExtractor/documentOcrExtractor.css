@@ -1,0 +1,34 @@
+.spinner-box {
+    position: relative;
+    height: 3rem;
+}
+.json-box {
+    min-height: 22rem;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 0.75rem;
+    white-space: pre;
+}
+.raw-text {
+    max-height: 18rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    font-size: 0.75rem;
+    background: #f3f3f3;
+    padding: 0.5rem;
+    border-radius: 0.25rem;
+}
+.warning-box {
+    background: #fef1d8;
+    border-color: #f9c46b;
+}
+.error-box {
+    border-color: #ea001e;
+}
+.engine-frame {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+}
