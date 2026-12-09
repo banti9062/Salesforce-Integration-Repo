@@ -10,7 +10,7 @@
  * Message protocol
  *   engine -> LWC : { source:'docOcrEngine', channel, type:'ready' }
  *   LWC -> engine : { source:'docOcrLwc', channel, type:'extract', requestId, fileName,
- *                     ext, buffer(ArrayBuffer), password? }
+ *                     ext, base64 (file as Base64 text), password? }
  *   engine -> LWC : { type:'progress', requestId, message, pct }
  *                   { type:'result',   requestId, text, method, confidence, pages }
  *                   { type:'error',    requestId, code, message }
@@ -177,16 +177,86 @@
         return pdfjsPromise;
     }
 
+    /*
+     * A PDF stores text pieces in "content order", which is NOT always reading order.
+     * Canva, for example, writes all headings first and their content later. So for every
+     * page we build two versions and let Apex keep the one that gives more fields:
+     *   visual  : pieces sorted by position (top to bottom, left to right) and joined into
+     *             lines by their y coordinate - correct for single-column layouts.
+     *   content : pieces in stored order - often better for two-column layouts.
+     * Link targets (clickable URLs) are appended to both, because the visible link text
+     * is sometimes shortened.
+     */
     function pageText(page) {
-        return page.getTextContent().then(function (tc) {
-            var out = '';
+        return Promise.all([page.getTextContent(), page.getAnnotations().catch(function () { return []; })]).then(function (res) {
+            var tc = res[0];
+            var content = '';
+            var pieces = [];
             tc.items.forEach(function (item) {
                 if (typeof item.str !== 'string') return;
-                out += item.str;
-                out += item.hasEOL ? '\n' : item.str ? ' ' : '';
+                content += item.str;
+                content += item.hasEOL ? '\n' : item.str ? ' ' : '';
+                if (item.str.trim() !== '' && item.transform) {
+                    pieces.push({
+                        s: item.str,
+                        x: item.transform[4],
+                        y: item.transform[5],
+                        w: item.width || 0,
+                        h: Math.abs(item.transform[3]) || item.height || 10
+                    });
+                }
             });
-            return out.replace(/[ \t]+\n/g, '\n');
+            var visual = visualText(pieces);
+            var links = [];
+            (res[1] || []).forEach(function (a) {
+                if (a && a.url && links.indexOf(a.url) < 0) links.push(a.url);
+            });
+            var linkText = links.length ? '\n\nHyperlinks in the document:\n' + links.join('\n') : '';
+            return {
+                visual: visual + linkText,
+                content: content.replace(/[ \t]+\n/g, '\n') + linkText
+            };
         });
+    }
+
+    function visualText(pieces) {
+        pieces.sort(function (a, b) {
+            return b.y - a.y || a.x - b.x;
+        });
+        var lines = [];
+        pieces.forEach(function (p) {
+            var line = null;
+            for (var i = 0; i < lines.length; i++) {
+                if (Math.abs(lines[i].y - p.y) < Math.max(2, 0.45 * Math.min(lines[i].h, p.h))) {
+                    line = lines[i];
+                    break;
+                }
+            }
+            if (line) line.items.push(p);
+            else lines.push({ y: p.y, h: p.h, items: [p] });
+        });
+        lines.sort(function (a, b) {
+            return b.y - a.y;
+        });
+        return lines
+            .map(function (l) {
+                l.items.sort(function (a, b) {
+                    return a.x - b.x;
+                });
+                var s = '';
+                var end = null;
+                l.items.forEach(function (it) {
+                    if (end !== null) {
+                        var gap = it.x - end;
+                        // big gap = separate column/block, small gap = word space, none = same word
+                        s += gap > it.h * 2 ? '   ' : gap > it.h * 0.12 ? ' ' : '';
+                    }
+                    s += it.s;
+                    end = it.x + it.w;
+                });
+                return s.replace(/\s+$/, '');
+            })
+            .join('\n');
     }
 
     function extractPdf(buffer, password) {
@@ -213,6 +283,7 @@
         }).then(function (pdf) {
             var count = Math.min(pdf.numPages, MAX_PDF_PAGES);
             var texts = [];
+            var altTexts = [];
             var confidences = [];
             var usedOcr = false;
             var chain = Promise.resolve();
@@ -221,9 +292,10 @@
                     chain = chain.then(function () {
                         progress('Reading page ' + pageNo + ' of ' + count + '...', 15 + Math.round((pageNo - 1) * (70 / count)));
                         return pdf.getPage(pageNo).then(function (page) {
-                            return pageText(page).then(function (text) {
-                                if (text.replace(/\s/g, '').length >= MIN_TEXT_CHARS_PER_PAGE) {
-                                    texts.push(text);
+                            return pageText(page).then(function (pt) {
+                                if (pt.visual.replace(/\s/g, '').length >= MIN_TEXT_CHARS_PER_PAGE) {
+                                    texts.push(pt.visual);
+                                    altTexts.push(pt.content);
                                     return;
                                 }
                                 // Scanned page: render and OCR.
@@ -237,6 +309,7 @@
                                     return ocrCanvas(canvas);
                                 }).then(function (r) {
                                     texts.push(r.text);
+                                    altTexts.push(r.text);
                                     confidences.push(r.confidence);
                                 });
                             });
@@ -255,6 +328,7 @@
                 }
                 return {
                     text: texts.join('\n\n'),
+                    altText: altTexts.join('\n\n'),
                     method: usedOcr ? 'ocr' : 'pdf-text',
                     confidence: avg === null ? null : Math.round(avg),
                     pages: count
@@ -285,21 +359,32 @@
         });
     }
 
+    function base64ToBuffer(b64) {
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes.buffer;
+    }
+
     // ------------------------------------------------------------------ dispatcher
     function handleExtract(msg) {
         currentRequest = msg.requestId;
         var ext = String(msg.ext || '').toLowerCase();
         var job;
-        if (ext === 'pdf') job = extractPdf(msg.buffer, msg.password);
-        else if (ext === 'jpg' || ext === 'jpeg') job = extractImage(msg.buffer, 'image/jpeg');
-        else if (ext === 'png') job = extractImage(msg.buffer, 'image/png');
-        else if (ext === 'docx') job = extractDocx(msg.buffer);
+        // The LWC sends the file as a Base64 string (safe through Lightning Web Security);
+        // an ArrayBuffer is still accepted for direct testing.
+        var buffer = typeof msg.base64 === 'string' ? base64ToBuffer(msg.base64) : msg.buffer;
+        if (ext === 'pdf') job = extractPdf(buffer, msg.password);
+        else if (ext === 'jpg' || ext === 'jpeg') job = extractImage(buffer, 'image/jpeg');
+        else if (ext === 'png') job = extractImage(buffer, 'image/png');
+        else if (ext === 'docx') job = extractDocx(buffer);
         else job = Promise.reject(Object.assign(new Error('Unsupported file type: .' + ext), { code: 'UNSUPPORTED' }));
 
         job.then(function (r) {
             var text = (r.text || '').slice(0, MAX_TEXT_CHARS);
             progress('Text extracted.', 95);
-            post({ type: 'result', requestId: msg.requestId, text: text, method: r.method, confidence: r.confidence, pages: r.pages });
+            var altText = r.altText && r.altText !== r.text ? r.altText.slice(0, MAX_TEXT_CHARS) : null;
+            post({ type: 'result', requestId: msg.requestId, text: text, altText: altText, method: r.method, confidence: r.confidence, pages: r.pages });
         }).catch(function (err) {
             console.error('[DocumentOcrEngine]', err);
             post({

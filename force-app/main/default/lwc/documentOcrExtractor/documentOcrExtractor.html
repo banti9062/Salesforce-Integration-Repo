@@ -73,8 +73,12 @@
                         </ul>
                     </div>
                 </template>
-                <label class="slds-form-element__label slds-m-top_small" for="json">Extracted JSON (you can correct values before saving)</label>
-                <textarea id="json" class="slds-textarea json-box" oninput={handleJsonEdit} value={jsonText}></textarea>
+                <lightning-textarea
+                    class="json-box slds-m-top_small"
+                    label="Extracted JSON (you can correct values before saving)"
+                    value={jsonText}
+                    onchange={handleJsonEdit}
+                ></lightning-textarea>
                 <div class="slds-m-top_small slds-button-group-row">
                     <lightning-button variant="brand" label={saveLabel} icon-name="utility:save" onclick={handleSave} disabled={saveDisabled}></lightning-button>
                     <lightning-button label="Copy JSON" icon-name="utility:copy" onclick={handleCopy} class="slds-m-left_x-small"></lightning-button>

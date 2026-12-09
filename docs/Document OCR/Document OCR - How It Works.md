@@ -29,13 +29,13 @@ the file is never uploaded anywhere. Only the extracted text goes to Apex.
    - extension: Aadhaar/PAN `.pdf .jpg .jpeg .png`; Resume also `.docx`
    - size: 4 MB maximum
    - real content: the first bytes must match the extension (PDF `%PDF`, PNG, JPEG, DOCX zip `PK`)
-3. **File to the engine.** The LWC reads the bytes and posts them to the hidden Visualforce page with `postMessage`. Both sides check a random channel id and that the origin is a Salesforce domain.
+3. **File to the engine.** The LWC reads the file as Base64 text (Lightning Web Security hides raw file bytes from an LWC, but plain text passes through) and posts it to the hidden Visualforce page with `postMessage`. Both sides check a random channel id and that the origin is a Salesforce domain.
    *Why a VF page?* Tesseract.js and PDF.js need Web Workers and WebAssembly, which Lightning's security layer blocks inside an LWC. A VF page runs on its own `*.vf.force.com` domain, where they are allowed.
 4. **File to text** (in the browser):
-   - **PDF:** PDF.js opens it. Password-protected PDFs (e-Aadhaar) make the LWC ask for the password: first 4 letters of the name in CAPITALS + year of birth. For each page (max 5), PDF.js reads the built-in text layer, which is exact. A page without text (a scan) is drawn at ~180 DPI and OCR'd by Tesseract.
+   - **PDF:** PDF.js opens it. Password-protected PDFs (e-Aadhaar) make the LWC ask for the password: first 4 letters of the name in CAPITALS + year of birth. For each page (max 5), PDF.js reads the built-in text layer, which is exact. It builds two versions: **visual order** (pieces sorted by position on the page, top to bottom and left to right) and **stored order** (the order inside the file). They differ for designs like Canva, which stores all headings first. Clickable link targets are added to both. A page without text (a scan) is drawn at ~180 DPI and OCR'd by Tesseract.
    - **JPG/PNG:** the image is resized to ~2000–2400 px, converted to grayscale, then OCR'd by Tesseract (LSTM neural network, English model). If confidence is under 55%, it also tries the image rotated 90° and 270° and keeps the best result.
    - **DOCX:** mammoth.js unzips the Word file into HTML, which becomes plain text plus the link URLs.
-5. **Text to Apex:** `DocumentOcrController.parseDocumentText(type, text, method, confidence)`.
+5. **Text to Apex:** `DocumentOcrController.parseDocumentTextBest(type, text, altText, method, confidence)`. For PDFs both text versions are parsed, and the result with more fields found is kept.
 6. **Validate:** known type; the text is not empty; capped at 100,000 characters.
 7. **Normalize:** one line-break style, plain quotes and dashes, single spaces.
 8. **Parse with that document's rules** (details are in each class header):

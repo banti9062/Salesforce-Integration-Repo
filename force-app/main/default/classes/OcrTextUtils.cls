@@ -77,7 +77,8 @@ public with sharing class OcrTextUtils {
         t = t.replace('–', '-').replace('—', '-');
         List<String> out = new List<String>();
         for (String line : t.split('\n')) {
-            out.add(line.replaceAll(' {2,}', ' ').trim());
+            // 2 spaces -> 1; 3+ spaces mark a column gap and are kept as exactly 3.
+            out.add(line.replaceAll(' {4,}', '   ').replaceAll('(?<! ) {2}(?! )', ' ').trim());
         }
         return String.join(out, '\n');
     }

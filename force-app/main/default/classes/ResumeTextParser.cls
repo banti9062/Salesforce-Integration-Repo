@@ -80,6 +80,8 @@ public with sharing class ResumeTextParser {
         List<String> ls = OcrTextUtils.lines(text);
 
         // ---------------- PASS 1: contact details
+        // PDFs (e.g. Canva) sometimes split an email: "name@gmail. com" -> "name@gmail.com"
+        text = text.replaceAll('(@[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)*)\\.\\s+(com|in|org|net|co|io|edu|ai|dev|me)\\b', '$1.$2');
         String email = OcrTextUtils.firstGroup(text, '([A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,})', 1);
         String noEmails = text.replaceAll('[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}', ' ');
         String phone = findPhone(noEmails);
@@ -94,7 +96,8 @@ public with sharing class ResumeTextParser {
                 continue;
             }
             if (url.toLowerCase().contains('linkedin.com')) {
-                if (linkedIn == null) {
+                // Keep the longest one: the visible text may be shortened, the link target is complete.
+                if (linkedIn == null || url.length() > linkedIn.length()) {
                     linkedIn = url;
                 }
             } else {
@@ -178,6 +181,9 @@ public with sharing class ResumeTextParser {
         }
         if (sections.isEmpty()) {
             p.warnings.add('No section headings (Experience, Education, Skills...) were recognised, so only contact details were filled.');
+        }
+        if (linkedIn != null && Pattern.matches('(?i).*(/in/?|-|/)$', linkedIn)) {
+            p.warnings.add('The LinkedIn URL looks cut off in the document ("' + linkedIn + '"). Please complete it before saving.');
         }
 
         p.data.put('fullName', fullName);
@@ -457,7 +463,7 @@ public with sharing class ResumeTextParser {
     }
 
     // ================================================================ education
-    private static final String DEGREE = '(?i)\\b(b\\.?\\s?tech|m\\.?\\s?tech|b\\.?\\s?e\\b|m\\.?\\s?e\\b|b\\.?\\s?sc|m\\.?\\s?sc|b\\.?\\s?com|m\\.?\\s?com|b\\.?\\s?c\\.?\\s?a|m\\.?\\s?c\\.?\\s?a|b\\.?\\s?b\\.?\\s?a|m\\.?\\s?b\\.?\\s?a|b\\.?\\s?a\\b|m\\.?\\s?a\\b|ph\\.?\\s?d|bachelor[a-z\']*(?:\\s+of\\s+[a-z]+)?|master[a-z\']*(?:\\s+of\\s+[a-z]+)?|diploma|pgdm|post\\s*graduat[a-z]*|graduat[a-z]*|12th|10th|xii|x\\b|hsc|ssc|intermediate|matriculation|higher\\s*secondary|secondary)';
+    private static final String DEGREE = '(?i)\\b(b\\.?\\s?tech|m\\.?\\s?tech|b\\.?\\s?e\\b|m\\.?\\s?e\\b|b\\.?\\s?sc|m\\.?\\s?sc|b\\.?\\s?com|m\\.?\\s?com|b\\.?\\s?c\\.?\\s?a|m\\.?\\s?c\\.?\\s?a|b\\.?\\s?b\\.?\\s?a|m\\.?\\s?b\\.?\\s?a|b\\.?\\s?a\\b|m\\.?\\s?a\\b|ph\\.?\\s?d|bachelor[a-z\']*(?: of [a-z]+(?: (?!in\\b|from\\b|at\\b|and\\b)[a-z]+){0,2})?|master[a-z\']*(?: of [a-z]+(?: (?!in\\b|from\\b|at\\b|and\\b)[a-z]+){0,2})?|diploma|pgdm|post\\s*graduat[a-z]*|graduat[a-z]*|12th|10th|xii|x\\b|hsc|ssc|intermediate|matriculation|higher\\s*secondary|secondary)';
     private static final String INSTITUTE = '(?i)(university|college|institute|school|vidyalaya|academy|iit|nit|iiit|polytechnic|campus|board)';
 
     @TestVisible
@@ -490,8 +496,10 @@ public with sharing class ResumeTextParser {
             Matcher dm = degreeP.matcher(ls[d]);
             dm.find();
             String degree = dm.group(1).trim();
+            // Only the text right after the degree, up to a column gap (3+ spaces).
+            String afterDegree = ls[d].substring(dm.end()).split('\\s{3,}')[0];
             String field = OcrTextUtils.firstGroup(
-                ls[d].substring(dm.end()),
+                afterDegree,
                 '(?i)^\\s*(?:in|of|-|,|\\(|:)?\\s*([A-Za-z&. ]{3,60}?)\\s*(?:\\)|,|\\||-|from|at|$|[0-9])',
                 1
             );
@@ -571,7 +579,7 @@ public with sharing class ResumeTextParser {
         if (lines == null) {
             return out;
         }
-        Pattern techP = Pattern.compile('(?i)^(?:technolog(?:y|ies)(?:\\s*used)?|tech\\s*stack|tools(?:\\s*used)?|environment|skills\\s*used)\\s*[:\\-]\\s*(.+)$');
+        Pattern techP = Pattern.compile('(?i)^(?:tech(?:nolog(?:y|ies))?(?:\\s*used)?|tech\\s*stack|tools(?:\\s*used)?|environment|skills\\s*used)\\s*[:\\-]\\s*(.+)$');
         OcrTextUtils.JsonObj current = null;
         List<String> descParts = null;
         List<Object> tech = null;
@@ -591,7 +599,10 @@ public with sharing class ResumeTextParser {
                 }
                 continue;
             }
-            Boolean title = !isBullet(raw) && line.length() <= 80 && !line.endsWith('.') && !Pattern.matches('[a-z].*', line);
+            // A title: not a bullet, not a sentence, and not starting with a past-tense verb
+            // ("Developed ...", "Used ..." are description lines even without a bullet).
+            Boolean pastVerb = Pattern.matches('(?i)[a-z]+ed\\b.*', line);
+            Boolean title = !isBullet(raw) && line.length() <= 120 && !line.endsWith('.') && !Pattern.matches('[a-z].*', line) && !pastVerb;
             if (title || current == null) {
                 if (current != null) {
                     current.put('description', descParts.isEmpty() ? null : String.join(descParts, ' '));

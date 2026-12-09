@@ -73,6 +73,26 @@ public with sharing class DocumentTextParser {
         @AuraEnabled public Integer fieldsTotal = 0;
     }
 
+    /**
+     * A PDF gives two versions of its text (see ocrEngine.js): visual order and stored
+     * order. Parse both and keep the result with more fields found (then more content).
+     */
+    public static ParseResult parseBest(String documentType, String rawText, String altText, String method, Decimal confidence) {
+        ParseResult primary = parse(documentType, rawText, method, confidence);
+        if (String.isBlank(altText) || altText == rawText) {
+            return primary;
+        }
+        ParseResult alternative = parse(documentType, altText, method, confidence);
+        return score(alternative) > score(primary) ? alternative : primary;
+    }
+
+    private static Long score(ParseResult r) {
+        if (r == null || !r.success) {
+            return -1;
+        }
+        return r.fieldsFound * 1000000L + (r.json == null ? 0 : r.json.length());
+    }
+
     public static ParseResult parse(String documentType, String rawText, String method, Decimal confidence) {
         ParseResult result = new ParseResult();
 

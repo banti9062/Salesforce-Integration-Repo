@@ -259,6 +259,54 @@ private class DocumentOcrControllerTest {
         }
     }
 
+    /** Canva-style PDF: stored order lists all headings first; visual order is correct. */
+    @IsTest
+    static void resumeBestOfTwoTextOrders() {
+        String visual = String.join(
+            new List<String>{
+                'Anita Rao',
+                '+91-9000000000   anita.rao@gmail. com   https://www.linkedin.com/in/anita-',
+                'SUMMARY',
+                'Analyst with good Excel skills.',
+                'EDUCATION',
+                'Sample University   Aug. 2023 – June. 2025',
+                'Master of Computer Application   Pune/Maharashtra',
+                'TECHNICAL SKILLS',
+                'Database & Reporting: SQL, Power BI.',
+                'WORK EXPERIENCE',
+                'Example Tech Works',
+                'Technical Specialist (April 2025 – Oct 2025)',
+                '• Training: Completed enterprise training,',
+                'and system customization.',
+                'PROJECTS',
+                'Voice Case Updater – Custom Component',
+                'Developed a voice-enabled component for hands-free case management',
+                'Tech: Html, JavaScript',
+                'CERTIFICATION',
+                '● Python Foundation'
+            },
+            '\n'
+        );
+        String stored = 'Anita Rao\nPROJECTS\nCERTIFICATION\nWORK EXPERIENCE\nTECHNICAL SKILLS\nSUMMARY\nEDUCATION\n' +
+            'Master of Computer Application\nPython Foundation\nExample Tech Works\nTechnical Specialist (April 2025 - Oct 2025)';
+
+        DocumentTextParser.ParseResult r = DocumentOcrController.parseDocumentTextBest(DocumentTextParser.RESUME, stored, visual, 'pdf-text', null);
+        Assert.isTrue(r.success, r.message);
+        Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(r.json);
+        Assert.areEqual('anita.rao@gmail.com', m.get('email'));
+        Assert.areEqual('Technical Specialist', m.get('currentDesignation'));
+        Assert.areEqual('Example Tech Works', m.get('currentCompany'));
+        Map<String, Object> edu = (Map<String, Object>) ((List<Object>) m.get('education'))[0];
+        Assert.areEqual('Master of Computer Application', edu.get('degree'));
+        Assert.areEqual('Sample University', edu.get('institution'));
+        Assert.areEqual('2023', edu.get('startYear'));
+        Assert.areEqual('2025', edu.get('endYear'));
+        List<Object> projects = (List<Object>) m.get('projects');
+        Assert.areEqual(1, projects.size(), String.valueOf(projects));
+        Assert.areEqual(2, ((List<Object>) ((Map<String, Object>) projects[0]).get('technologies')).size());
+        Assert.isTrue(String.join(r.warnings, ' ').contains('LinkedIn'), String.valueOf(r.warnings));
+    }
+
     @IsTest
     static void utils() {
         Assert.isTrue(OcrTextUtils.verhoeffValid('234567890124'));

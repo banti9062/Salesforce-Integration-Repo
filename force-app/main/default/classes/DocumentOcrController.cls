@@ -21,8 +21,20 @@ public with sharing class DocumentOcrController {
         String method,
         Decimal confidence
     ) {
+        return parseDocumentTextBest(documentType, text, null, method, confidence);
+    }
+
+    /** Same as parseDocumentText, but also tries the PDF's second text order (altText) and keeps the better result. */
+    @AuraEnabled
+    public static DocumentTextParser.ParseResult parseDocumentTextBest(
+        String documentType,
+        String text,
+        String altText,
+        String method,
+        Decimal confidence
+    ) {
         try {
-            return DocumentTextParser.parse(documentType, text, method, confidence);
+            return DocumentTextParser.parseBest(documentType, text, altText, method, confidence);
         } catch (Exception e) {
             DocumentTextParser.ParseResult r = new DocumentTextParser.ParseResult();
             r.errorCode = 'PARSE_ERROR';

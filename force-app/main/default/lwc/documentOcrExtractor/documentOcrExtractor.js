@@ -10,13 +10,13 @@
  *     before any processing.
  *  3. The file bytes are posted to the hidden Visualforce page (iframe) "DocumentOcrEngine",
  *     which runs PDF.js / Tesseract.js / mammoth.js and posts back plain text.
- *  4. The text goes to Apex DocumentOcrController.parseDocumentText -> JSON + warnings.
+ *  4. The text (PDF: in visual AND stored order) goes to Apex DocumentOcrController.parseDocumentTextBest -> JSON + warnings.
  *  5. Preview (editable). "Save to Record" -> DocumentOcrController.saveToRecord.
  */
 import { LightningElement, api } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
-import parseDocumentText from '@salesforce/apex/DocumentOcrController.parseDocumentText';
+import parseDocumentTextBest from '@salesforce/apex/DocumentOcrController.parseDocumentTextBest';
 import saveToRecord from '@salesforce/apex/DocumentOcrController.saveToRecord';
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -145,12 +145,22 @@ export default class DocumentOcrExtractor extends LightningElement {
             this.fail('The file is empty.');
             return;
         }
-        const buffer = await file.arrayBuffer();
-        if (!this.signatureMatches(ext, new Uint8Array(buffer.slice(0, 8)))) {
+        // Read the file as Base64 TEXT. (Lightning Web Security wraps ArrayBuffers coming from
+        // a File, so typed-array views over them read as empty; plain strings pass through safely,
+        // both here and in postMessage to the engine iframe.)
+        let base64;
+        try {
+            base64 = await this.readAsBase64(file);
+        } catch (e) {
+            this.fail('The file could not be read by the browser: ' + this.errorText(e));
+            return;
+        }
+        const head = atob(base64.slice(0, 1368)); // first ~1 KB as a binary string
+        if (!this.signatureMatches(ext, head)) {
             this.fail('The file content does not match its extension (.' + ext + '). It may be renamed or corrupted.');
             return;
         }
-        this.lastFile = { name: file.name, ext, buffer };
+        this.lastFile = { name: file.name, ext, base64 };
         this.startExtraction();
     }
 
@@ -173,7 +183,7 @@ export default class DocumentOcrExtractor extends LightningElement {
     }
 
     handleJsonEdit(event) {
-        this.jsonText = event.target.value;
+        this.jsonText = event.detail ? event.detail.value : event.target.value;
         this.saved = false;
     }
 
@@ -276,7 +286,7 @@ export default class DocumentOcrExtractor extends LightningElement {
                 requestId: req.requestId,
                 fileName: this.lastFile.name,
                 ext: req.ext,
-                buffer: this.lastFile.buffer.slice(0),
+                base64: this.lastFile.base64,
                 password: req.password
             },
             this.engineOrigin
@@ -343,9 +353,10 @@ export default class DocumentOcrExtractor extends LightningElement {
         this.rawText = engineResult.text;
         this.progress('Finding fields...', 97);
         try {
-            const res = await parseDocumentText({
+            const res = await parseDocumentTextBest({
                 documentType: this.documentType,
                 text: engineResult.text,
+                altText: engineResult.altText || null,
                 method: engineResult.method,
                 confidence: engineResult.confidence
             });
@@ -372,12 +383,30 @@ export default class DocumentOcrExtractor extends LightningElement {
     }
 
     // ------------------------------------------------------------------ helpers
-    /** Magic bytes: PDF "%PDF", PNG 89 50 4E 47, JPEG FF D8 FF, DOCX (zip) "PK". */
-    signatureMatches(ext, b) {
-        if (ext === 'pdf') return b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46;
-        if (ext === 'png') return b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
-        if (ext === 'jpg' || ext === 'jpeg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
-        if (ext === 'docx') return b[0] === 0x50 && b[1] === 0x4b;
+    /** File -> Base64 string (without the "data:...;base64," prefix). */
+    readAsBase64(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const url = String(reader.result || '');
+                resolve(url.substring(url.indexOf(',') + 1));
+            };
+            reader.onerror = () => reject(reader.error || new Error('read error'));
+            reader.readAsDataURL(file);
+        });
+    }
+
+    /**
+     * Magic bytes, checked on a binary string (one char = one byte):
+     * PDF "%PDF" (may follow a little junk, allowed in the first 1 KB), PNG 89 50 4E 47,
+     * JPEG FF D8 FF, DOCX (zip) "PK".
+     */
+    signatureMatches(ext, head) {
+        const b = (i) => head.charCodeAt(i);
+        if (ext === 'pdf') return head.indexOf('%PDF') !== -1 && head.indexOf('%PDF') < 1024;
+        if (ext === 'png') return b(0) === 0x89 && b(1) === 0x50 && b(2) === 0x4e && b(3) === 0x47;
+        if (ext === 'jpg' || ext === 'jpeg') return b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff;
+        if (ext === 'docx') return b(0) === 0x50 && b(1) === 0x4b;
         return false;
     }
 

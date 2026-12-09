@@ -3,10 +3,8 @@
     height: 3rem;
 }
 .json-box {
-    min-height: 22rem;
-    font-family: Consolas, Monaco, monospace;
-    font-size: 0.75rem;
-    white-space: pre;
+    --slds-c-textarea-sizing-min-height: 22rem;
+    --slds-c-textarea-font-size: 0.75rem;
 }
 .raw-text {
     max-height: 18rem;
